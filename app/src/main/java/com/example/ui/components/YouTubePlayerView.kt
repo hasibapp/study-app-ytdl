@@ -25,6 +25,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Fullscreen
 
 /** JS -> Kotlin: the iframe pushes its state ~4x per second. */
 class YouTubeStateBridge(
@@ -259,7 +261,7 @@ fun YouTubeCustomPlayer(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 34.dp)
                 ) {
                     androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Default.Fullscreen, "Fullscreen",
+                        Icons.Default.Fullscreen, contentDescription = "Fullscreen",
                         tint = androidx.compose.ui.graphics.Color.White
                     )
                 }
