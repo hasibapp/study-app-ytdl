@@ -139,6 +139,8 @@ fun YouTubeCustomPlayer(
     }
 
     var touchTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+    val fullNow = androidx.compose.runtime.rememberUpdatedState(isFullscreen)
+    val toFull = androidx.compose.runtime.rememberUpdatedState(onToggleFullscreen)
     var controlsShown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
     androidx.compose.runtime.LaunchedEffect(touchTick, isPlaying) {
         controlsShown = true
@@ -208,6 +210,9 @@ fun YouTubeCustomPlayer(
                     var lastUp = 0L
                     var lastX = 0f
                     var swallow = false
+                    var downX = 0f
+                    var downY = 0f
+                    var swiped = false
                     setOnTouchListener { v, e ->
                         if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
                             val side = e.x < v.width * 0.4f || e.x > v.width * 0.6f
@@ -221,7 +226,27 @@ fun YouTubeCustomPlayer(
                             lastUp = e.eventTime
                             lastX = e.x
                         }
-                        swallow
+                        // উপরের দিকে swipe করলে full screen
+                        when (e.actionMasked) {
+                            android.view.MotionEvent.ACTION_DOWN -> {
+                                downX = e.x; downY = e.y; swiped = false
+                                if (!fullNow.value) v.parent?.requestDisallowInterceptTouchEvent(true)
+                            }
+                            android.view.MotionEvent.ACTION_MOVE -> {
+                                val up = downY - e.y
+                                if (!swiped && !fullNow.value && up > 60 * v.resources.displayMetrics.density &&
+                                    up > 2 * kotlin.math.abs(e.x - downX)
+                                ) {
+                                    swiped = true
+                                    val cancel = android.view.MotionEvent.obtain(e)
+                                    cancel.action = android.view.MotionEvent.ACTION_CANCEL
+                                    v.onTouchEvent(cancel)
+                                    cancel.recycle()
+                                    toFull.value?.invoke()
+                                }
+                            }
+                        }
+                        swallow || swiped
                     }
                     setBackgroundColor(0xFF000000.toInt())
                     loadDataWithBaseURL(

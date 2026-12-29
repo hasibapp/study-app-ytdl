@@ -314,6 +314,16 @@ fun VideoPlayerView(
 
     val activity = context as? Activity
 
+    LaunchedEffect(AiPanel.request) {
+        when (AiPanel.request) {
+            "note" -> { AiPanel.open = false; showCalcPanel = false; showNotesPanel = true; isPdfSplitViewOpen = true }
+            "calc" -> { AiPanel.open = false; openCalc(); isPdfSplitViewOpen = true }
+            "ai" -> { AiPanel.open = true; isPdfSplitViewOpen = true }
+        }
+        AiPanel.request = null
+    }
+    LaunchedEffect(isPdfSplitViewOpen) { if (!isPdfSplitViewOpen && AiPanel.request == null) AiPanel.open = false }
+
     // Fullscreen mode handler: manages orientation and system bars
     LaunchedEffect(isAppFullscreen) {
         val window = activity?.window ?: return@LaunchedEffect
@@ -1567,6 +1577,10 @@ fun InAppPdfSlidesViewer(
                     )
                 }
 
+                IconButton(onClick = { AiPanel.open = true }, modifier = Modifier.size(28.dp)) {
+                    Icon(androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_ai), "AI", tint = Color(0xFF3B9CFF), modifier = Modifier.size(20.dp))
+                }
+
                 // Calculator icon: ছোট স্ক্রিনে ক্যালকুলেটর খোলা
                 if (onOpenCalc != null) {
                     IconButton(
@@ -1857,7 +1871,9 @@ private fun PlayerSidePanel(
     modifier: Modifier = Modifier
 ) {
     val lecture = state.lecture
-    if (showCalc) {
+    if (AiPanel.open) {
+        AiBrowser(modifier, onClose = { AiPanel.open = false })
+    } else if (showCalc) {
         CalculatorPanel(
             webView = calcWebView,
             onBackToDocs = { onShowCalc(false) },

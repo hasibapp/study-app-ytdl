@@ -194,6 +194,10 @@ fun StudyTrackerApp(viewModel: StudyViewModel) {
             }
         ) { innerPadding ->
             when {
+                showRecentDialog -> {
+                    androidx.activity.compose.BackHandler { showRecentDialog = false }
+                    com.example.ui.components.AiBrowser(Modifier.padding(innerPadding))
+                }
                 // Downloads: ফুল-স্ক্রিন পেজ, শুধু ডাউনলোড করা ভিডিও
                 showDownloadsScreen && !showDetailedAnalytics -> {
                     val downloads = remember(subjects) { viewModel.getAllDownloads() }
@@ -341,15 +345,7 @@ fun StudyTrackerApp(viewModel: StudyViewModel) {
         }
     }
 
-    if (showRecentDialog) {
-        com.example.ui.components.RecentDialog(
-            items = recentVideos,
-            onPlay = { item -> showRecentDialog = false; viewModel.playRecent(item) },
-            onDelete = { viewModel.removeRecent(it.url) },
-            onClearAll = { viewModel.clearRecent() },
-            onDismiss = { showRecentDialog = false }
-        )
-    }
+
 
     // শেয়ার করা ভিডিও এলে Recent ডায়ালগ/সেটিংস বন্ধ
     LaunchedEffect(activePlayingLecture?.subjectId) {

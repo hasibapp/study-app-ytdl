@@ -1,6 +1,11 @@
 package com.example.ui.components
 
 import android.content.Context
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventTimeoutCancellationException
+import androidx.compose.ui.input.pointer.pointerInput
 import android.media.AudioManager
 import android.view.View
 import android.widget.Toast
@@ -34,8 +39,9 @@ fun YouTubeButtonBar(
     val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     var muted by remember { mutableStateOf(audio.isStreamMute(AudioManager.STREAM_MUSIC)) }
     var menu by remember { mutableStateOf(false) }
+    var quick by remember { mutableStateOf(false) }
 
-    if (!visible && !menu) return
+    if (!visible && !menu && !quick) return
 
     @Composable
     fun Btn(icon: ImageVector, desc: String, onClick: () -> Unit) {
@@ -81,7 +87,36 @@ fun YouTubeButtonBar(
                 }
             }
         }
-        Btn(Icons.Default.StickyNote2, if (isNotesOpen) "Close notes" else "Notes") { onToggleNotes?.invoke() }
+        Box(
+            Modifier.size(48.dp).pointerInput(isNotesOpen) {
+                awaitEachGesture {
+                    awaitFirstDown()
+                    var timedOut = false
+                    var released = false
+                    try {
+                        withTimeout(1000) { released = waitForUpOrCancellation() != null }
+                    } catch (e: PointerEventTimeoutCancellationException) {
+                        timedOut = true
+                    }
+                    if (timedOut) {
+                        quick = true
+                        waitForUpOrCancellation()
+                    } else if (released) onToggleNotes?.invoke()
+                }
+            },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Default.StickyNote2, "Notes", tint = Color.White)
+            DropdownMenu(expanded = quick, onDismissRequest = { quick = false }) {
+                fun go(what: String) { quick = false; AiPanel.request = what }
+                DropdownMenuItem(text = { Text("Note") }, onClick = { go("note") },
+                    leadingIcon = { Icon(Icons.Default.StickyNote2, null) })
+                DropdownMenuItem(text = { Text("Calculator") }, onClick = { go("calc") },
+                    leadingIcon = { Icon(Icons.Default.Calculate, null) })
+                DropdownMenuItem(text = { Text("AI") }, onClick = { go("ai") },
+                    leadingIcon = { Icon(androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_ai), null, modifier = Modifier.size(24.dp)) })
+            }
+        }
         Box {
             Btn(Icons.Default.Settings, "Settings") { menu = true }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {

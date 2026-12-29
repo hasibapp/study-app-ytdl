@@ -50,7 +50,7 @@ fun AppBottomBar(
         BottomItem(BottomMenu.HOME, "হোম", Icons.Outlined.Home),
         BottomItem(BottomMenu.PROGRESS, "প্রোগ্রেস", Icons.Outlined.BarChart),
         BottomItem(BottomMenu.DOWNLOADS, "ডাউনলোড", Icons.Outlined.Download),
-        BottomItem(BottomMenu.RECENT, "রিসেন্ট", Icons.Outlined.History),
+        BottomItem(BottomMenu.RECENT, "AI", Icons.Outlined.History),
         BottomItem(BottomMenu.SETTINGS, "সেটিংস", Icons.Outlined.Settings)
     )
     val accent = Color(0xFF3B9CFF)
@@ -89,7 +89,7 @@ fun AppBottomBar(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = item.icon,
+                            painter = if (item.menu == BottomMenu.RECENT) androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_ai) else androidx.compose.ui.graphics.vector.rememberVectorPainter(item.icon),
                             contentDescription = item.label,
                             tint = if (isSel) accent else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(26.dp)
