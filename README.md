@@ -13,6 +13,8 @@ Android study-tracker app (package: `com.studytracker.hasib`) with YouTube/Web v
 | ABI | `arm64-v8a` |
 | Signing (SHA-1) | `3F:16:6F:5C:8B:8A:B4:9B:71:18:15:6E:E6:94:C1:DF:7A:7A:5C:E1` |
 | Signing (SHA-256) | `F8:B9:E9:3C:42:B6:77:7F:6E:26:C8:84:66:B1:ED:52:90:A4:AC:9B:EA:08:DE:E8:46:6B:E8:B7:E8:E4:13:68` |
+| APK size | `61,855,923` bytes (≈ 59.0 MiB) |
+| SHA-256 (APK) | `e4d77a959a1d2202a7c5dd3e04816fcf9d78b69aabdaf280b44984077f5e758b` |
 | Keystore | `debug.keystore` (alias `androiddebugkey`, same key as v1.7) |
 
 ### Download APK (v2.0.0)
@@ -24,7 +26,7 @@ https://github.com/hasibapp/study-app-ytdl/releases/download/v2.0.0/Study_App_YT
 - Release page: https://github.com/hasibapp/study-app-ytdl/releases/tag/v2.0.0
 - Actions build: https://github.com/hasibapp/study-app-ytdl/actions
 
-> APK সাইজ ও SHA-256 checksum Release assets-এ দেখা যাবে (build-এর পরে auto-upload হয়)।
+> Release-এ আছে: `Study_App_YTDL_v2.0.0.apk` (58.99 MiB / 61,855,923 bytes), `Study_App_YTDL_v2.0.0-source.zip` এবং GitHub-এর স্বয়ংক্রিয় Source code ZIP।
 
 ## Main Features (code-based)
 
