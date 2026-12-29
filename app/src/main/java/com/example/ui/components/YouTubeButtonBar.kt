@@ -16,10 +16,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.graphicsLayer
 
 /** YouTube এর নিজস্ব টাইমলাইনের নিচে app এর ৮টা বাটন (player কে ঢাকে না)। */
 @Composable
 fun YouTubeButtonBar(
+    visible: Boolean,
     isPlaying: Boolean, isFullscreen: Boolean, isNotesOpen: Boolean,
     playbackSpeed: Float, captionsOn: Boolean, videoView: View?,
     onPlayPause: () -> Unit, onSeekBy: (Long) -> Unit, onSpeedSelected: (Float) -> Unit,
@@ -32,19 +35,32 @@ fun YouTubeButtonBar(
     var muted by remember { mutableStateOf(audio.isStreamMute(AudioManager.STREAM_MUSIC)) }
     var menu by remember { mutableStateOf(false) }
 
+    if (!visible && !menu) return
+
     @Composable
     fun Btn(icon: ImageVector, desc: String, onClick: () -> Unit) {
         IconButton(onClick = onClick) { Icon(icon, desc, tint = Color.White) }
     }
 
     Row(
-        modifier.fillMaxWidth().height(48.dp).background(Color.Black),
-        horizontalArrangement = Arrangement.SpaceEvenly,
+        modifier.fillMaxWidth().height(48.dp).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Btn(if (isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow, "Play", onPlayPause)
-        Btn(Icons.Default.FastRewind, "20s back") { onSeekBy(-20_000L) }
-        Btn(Icons.Default.FastForward, "20s forward") { onSeekBy(20_000L) }
+        IconButton(onClick = { onSeekBy(-20_000L) }) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Replay, "20s back", tint = Color.White,
+                    modifier = Modifier.size(30.dp).graphicsLayer(scaleX = 1f))
+                Text("20", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp))
+            }
+        }
+        IconButton(onClick = { onSeekBy(20_000L) }) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Icons.Default.Replay, "20s forward", tint = Color.White,
+                    modifier = Modifier.size(30.dp).graphicsLayer(scaleX = -1f))
+                Text("20", color = Color.White, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp))
+            }
+        }
         Btn(if (muted) Icons.Default.VolumeOff else Icons.Default.VolumeUp, "Volume") {
             muted = !muted
             audio.adjustStreamVolume(
@@ -52,6 +68,7 @@ fun YouTubeButtonBar(
                 if (muted) AudioManager.ADJUST_MUTE else AudioManager.ADJUST_UNMUTE, 0
             )
         }
+        Spacer(Modifier.weight(1f))
         Btn(Icons.Default.PhotoCamera, "Screenshot") {
             val v = videoView
             if (activity != null && v != null) {

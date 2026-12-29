@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -81,6 +82,10 @@ fun LectureCard(
     // YouTube-style list item: big rounded thumbnail on the left, title on the right, ⋮ menu at the end.
     Row(
         modifier = modifier
+            .background(
+                if (lecture.completed) Color(0xFF10B981).copy(alpha = 0.18f) else Color.Transparent,
+                androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+            )
             .fillMaxWidth()
             .combinedClickable(
                 onClick = onClick,
@@ -96,7 +101,11 @@ fun LectureCard(
                 .width(150.dp)
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF131D31)),
+                .background(Color(0xFF131D31))
+                .drawWithContent {
+                    drawContent()
+                    if (lecture.completed) drawRect(Color(0xFF10B981).copy(alpha = 0.30f))
+                },
             contentAlignment = Alignment.Center
         ) {
             if (!thumbnailUrl.isNullOrBlank()) {

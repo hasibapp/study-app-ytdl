@@ -136,6 +136,15 @@ fun YouTubeCustomPlayer(
         webView?.evaluateJavascript("if (window.setPlaybackSpeed) window.setPlaybackSpeed($effectiveSpeed);", null)
     }
 
+    var touchTick by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(0) }
+    var controlsShown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(true) }
+    androidx.compose.runtime.LaunchedEffect(touchTick, isPlaying) {
+        controlsShown = true
+        if (isPlaying) {
+            kotlinx.coroutines.delay(4000)
+            controlsShown = false
+        }
+    }
     Box(
         modifier = modifier.fillMaxSize().background(Color.Black),
         contentAlignment = Alignment.Center
@@ -188,7 +197,29 @@ fun YouTubeCustomPlayer(
                         }
                     }
                     webViewClient = object : WebViewClient() {
-                        override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean = false
+                        // YouTube লোগো / শেয়ার / চ্যানেল চাপলে বাইরে কিছু খুলবে না
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: android.webkit.WebResourceRequest?): Boolean =
+                            request?.isForMainFrame == true
+                    }
+                    settings.setSupportMultipleWindows(true) // নতুন window অনুরোধ বাতিল হয়
+                    // ডাবল ট্যাপ: ডানে কিছু হবে না, বামে ২০ সেকেন্ড পেছনে
+                    var lastUp = 0L
+                    var lastX = 0f
+                    var swallow = false
+                    setOnTouchListener { v, e ->
+                        if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) {
+                            val side = e.x < v.width * 0.4f || e.x > v.width * 0.6f
+                            swallow = side && e.eventTime - lastUp < 300 && kotlin.math.abs(e.x - lastX) < v.width * 0.2f
+                            touchTick++
+                            if (swallow && e.x < v.width / 2) {
+                                evaluateJavascript("ytSeek(Math.max(0, player.getCurrentTime() - 20));", null)
+                            }
+                        }
+                        if (e.actionMasked == android.view.MotionEvent.ACTION_UP) {
+                            lastUp = e.eventTime
+                            lastX = e.x
+                        }
+                        swallow
                     }
                     setBackgroundColor(0xFF000000.toInt())
                     loadDataWithBaseURL(
@@ -201,7 +232,7 @@ fun YouTubeCustomPlayer(
                 }
             },
             // নিচে বাটন বারের জায়গা ছেড়ে ভিডিও
-            modifier = Modifier.fillMaxSize().padding(bottom = if (isMinimized) 0.dp else 48.dp)
+            modifier = Modifier.fillMaxSize()
         )
 
         // ▶ PLAY / PAUSE সংযোগ: IFrame API (ytPlay / ytPause)
@@ -222,7 +253,19 @@ fun YouTubeCustomPlayer(
                 onDragEnd = onMiniDragEnd
             )
         } else {
-            YouTubeButtonBar(
+            if (!isFullscreen && controlsShown && onToggleFullscreen != null) {
+                androidx.compose.material3.IconButton(
+                    onClick = { onToggleFullscreen.invoke() },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 34.dp)
+                ) {
+                    androidx.compose.material3.Icon(
+                        androidx.compose.material.icons.Icons.Default.OpenInFull, "Fullscreen",
+                        tint = androidx.compose.ui.graphics.Color.White
+                    )
+                }
+            }
+            if (isFullscreen) YouTubeButtonBar(
+                visible = controlsShown,
                 modifier = Modifier.align(Alignment.BottomCenter),
                 isPlaying = isPlaying,
                 isFullscreen = isFullscreen,

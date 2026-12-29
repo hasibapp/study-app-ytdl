@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.layout.layout
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.Context
@@ -589,7 +590,13 @@ fun VideoPlayerView(
             // =========================================================================
             Row(
                 modifier = if (isAppFullscreen || isMinimized) Modifier.fillMaxSize().background(Color.Black)
-                else Modifier.fillMaxWidth()
+                else Modifier.layout { m, c ->
+                    // পেজের 14dp padding পেরিয়ে ভিডিও পুরো প্রস্থে
+                    val extra = 14.dp.roundToPx()
+                    val w = c.maxWidth + extra * 2
+                    val p = m.measure(c.copy(minWidth = w, maxWidth = w))
+                    layout(c.maxWidth, p.height) { p.place(-extra, 0) }
+                }
             ) {
                 Box(
                     modifier = (if (isMinimized) {
@@ -602,8 +609,6 @@ fun VideoPlayerView(
                         Modifier
                             .weight(1f)
                             .aspectRatio(16f / 9f)
-                            .clip(RoundedCornerShape(16.dp))
-                            .border(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                     }).background(Color.Black),
                     contentAlignment = Alignment.Center
                 ) {
