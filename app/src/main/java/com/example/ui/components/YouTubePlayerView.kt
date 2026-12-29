@@ -259,7 +259,7 @@ fun YouTubeCustomPlayer(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 34.dp)
                 ) {
                     androidx.compose.material3.Icon(
-                        androidx.compose.material.icons.Icons.Default.OpenInFull, "Fullscreen",
+                        androidx.compose.material.icons.Icons.Default.Fullscreen, "Fullscreen",
                         tint = androidx.compose.ui.graphics.Color.White
                     )
                 }
