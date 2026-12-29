@@ -942,8 +942,10 @@ fun VideoPlayerView(
                     }
 
                     // Button 3: Back to classes Button
+                    // শুধু এই বাটনে ক্লাসে ফিরলে মিনি-প্লেয়ার দেখাবে না — প্লেয়ার বন্ধ হয়ে ক্লাসে ফিরে যাবে।
+                    // (সিস্টেম Back, স্বাইপ-ডাউন ইত্যাদি আগের মতোই মিনি-প্লেয়ারে নামাবে)
                     OutlinedButton(
-                        onClick = onMinimize,
+                        onClick = onClose,
                         shape = RoundedCornerShape(22.dp),
                         colors = ButtonDefaults.outlinedButtonColors(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -1119,6 +1121,25 @@ fun VideoPlayerView(
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
+                // Inline YT Downloader — "ব্রাউজারে শিট দেখুন" বাটনের নিচে, পেজের সাথেই স্ক্রল হয়
+                if (showDownloadDialog) {
+                    DownloadPanel(
+                        lecture = lecture,
+                        subjectId = state.subjectId,
+                        subjectName = state.subjectName,
+                        chapterName = state.chapterName,
+                        onDismiss = { showDownloadDialog = false },
+                        onPlayOffline = {
+                            playerType = ActivePlayerType.OFFLINE_EXOPLAYER
+                        },
+                        onDeleteVideo = {
+                            onDeleteDownloadedVideo()
+                            playerType = ActivePlayerType.YOUTUBE
+                        },
+                        modifier = Modifier.padding(bottom = 14.dp)
+                    )
+                }
+
                 // Lecture Details & Quick Control Card
                 Surface(
                     shape = RoundedCornerShape(16.dp),
@@ -1210,24 +1231,6 @@ fun VideoPlayerView(
             }
         }
       }
-    }
-
-    // Download Dialog
-    if (showDownloadDialog) {
-        DownloadDialog(
-            lecture = lecture,
-            subjectId = state.subjectId,
-            subjectName = state.subjectName,
-            chapterName = state.chapterName,
-            onDismiss = { showDownloadDialog = false },
-            onPlayOffline = {
-                playerType = ActivePlayerType.OFFLINE_EXOPLAYER
-            },
-            onDeleteVideo = {
-                onDeleteDownloadedVideo()
-                playerType = ActivePlayerType.YOUTUBE
-            }
-        )
     }
 
     // Admin Password Dialog for Edit Details

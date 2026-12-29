@@ -83,7 +83,7 @@ private fun readClipboardText(context: Context): String {
     }
 }
 
-/** Gemini-র চ্যাটবক্সে (Quill/contenteditable বা textarea) ক্লিপবোর্ড টেক্সট বসানোর JS — __TEXT__ বদলে JSON string বসে */
+/** Gemini-র চ্যাটবক্সে (Quill/contenteditable বা textarea) ক্লিপবোর্ড টেক্সট বসিয়ে auto-send করার JS — __TEXT__ বদলে JSON string বসে */
 private val GEMINI_PASTE_JS = """
 (function(){
   var t = __TEXT__;
@@ -97,20 +97,54 @@ private val GEMINI_PASTE_JS = """
     var d = Object.getOwnPropertyDescriptor(proto, 'value');
     if (d && d.set) { d.set.call(el, (el.value || '') + t); } else { el.value = (el.value || '') + t; }
     el.dispatchEvent(new Event('input', { bubbles: true }));
-    return 'ok';
+  } else {
+    try {
+      var sel = window.getSelection();
+      var range = document.createRange();
+      range.selectNodeContents(el);
+      range.collapse(false);
+      sel.removeAllRanges();
+      sel.addRange(range);
+    } catch (err) {}
+    var ok = false;
+    try { ok = document.execCommand('insertText', false, t); } catch (err2) {}
+    if (!ok) { el.textContent = (el.textContent || '') + t; }
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: t }));
   }
-  try {
-    var sel = window.getSelection();
-    var range = document.createRange();
-    range.selectNodeContents(el);
-    range.collapse(false);
-    sel.removeAllRanges();
-    sel.addRange(range);
-  } catch (err) {}
-  var ok = false;
-  try { ok = document.execCommand('insertText', false, t); } catch (err2) {}
-  if (!ok) { el.textContent = (el.textContent || '') + t; }
-  el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: t }));
+
+  // পেস্টের পর Send বাটনে ক্লিক (Gemini-র UI আপডেট হতে একটু সময় লাগে), না পেলে Enter
+  function findSend() {
+    var btns = document.querySelectorAll('button');
+    for (var i = 0; i < btns.length; i++) {
+      var b = btns[i];
+      var label = ((b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('data-test-id') || '') + ' ' + (b.getAttribute('title') || '')).toLowerCase();
+      if (label.indexOf('send') >= 0 && !b.disabled && b.getAttribute('aria-disabled') !== 'true') return b;
+    }
+    var icons = document.querySelectorAll('mat-icon');
+    for (var j = 0; j < icons.length; j++) {
+      var ic = icons[j];
+      var txt = ((ic.getAttribute('fonticon') || '') + ' ' + (ic.textContent || '')).toLowerCase();
+      if (txt.indexOf('send') >= 0) {
+        var btn = ic.closest('button');
+        if (btn && !btn.disabled && btn.getAttribute('aria-disabled') !== 'true') return btn;
+      }
+    }
+    return null;
+  }
+  function trySend(attempt) {
+    var send = findSend();
+    if (send) { try { send.click(); } catch (e) {} return; }
+    if (attempt < 6) { setTimeout(function() { trySend(attempt + 1); }, 300); return; }
+    try {
+      el.focus();
+      ['keydown', 'keypress', 'keyup'].forEach(function(type) {
+        el.dispatchEvent(new KeyboardEvent(type, {
+          key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
+        }));
+      });
+    } catch (e) {}
+  }
+  setTimeout(function() { trySend(0); }, 250);
   return 'ok';
 })()
 """.trimIndent()
@@ -125,7 +159,9 @@ private fun pasteClipboardIntoGemini(context: Context, web: WebView) {
     val js = GEMINI_PASTE_JS.replace("__TEXT__", JSONObject.quote(text))
     web.evaluateJavascript(js) { result ->
         val ok = result != null && result.contains("ok")
-        if (!ok) {
+        if (ok) {
+            Toast.makeText(context, "পেস্ট করে পাঠানো হয়েছে", Toast.LENGTH_SHORT).show()
+        } else {
             Toast.makeText(
                 context,
                 "Gemini চ্যাটবক্সে পেস্ট করা যায়নি — আগে লগইন করুন ও চ্যাটবক্স লোড হওয়া পর্যন্ত অপেক্ষা করুন",

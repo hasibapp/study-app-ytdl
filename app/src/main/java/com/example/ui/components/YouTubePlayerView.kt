@@ -2,6 +2,7 @@ package com.example.ui.components
 
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import android.annotation.SuppressLint
 import android.view.View
 import android.view.ViewGroup
@@ -26,6 +27,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.filled.Fullscreen
 
 /** JS -> Kotlin: the iframe pushes its state ~4x per second. */
@@ -314,6 +317,23 @@ fun YouTubeCustomPlayer(
                 onToggleNotes = onToggleNotes,
                 onToggleFullscreen = onToggleFullscreen
             )
+            // Fullscreen-এ YouTube-র উপরে ডানদিকের ৩টি আইকনের (স্পিকার / CC / সেটিংস) পাশে AI আইকন
+            if (isFullscreen && controlsShown && !isNotesOpen) {
+                IconButton(
+                    onClick = { AiPanel.request = "ai" },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 0.dp, end = 150.dp)
+                        .size(42.dp)
+                ) {
+                    Icon(
+                        painter = androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_ai),
+                        contentDescription = "AI",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
+                    )
+                }
+            }
         }
     }
 }

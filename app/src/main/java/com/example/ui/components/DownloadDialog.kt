@@ -117,6 +117,7 @@ private fun formatEta(sec: Long): String {
     return "%d:%02d".format(sec / 60, sec % 60)
 }
 
+/** সাবজেক্ট পেজের ⋮ মেনু থেকে খুললে ডাউনলোড প্যানেল আগের মতো popup dialog হিসেবেই দেখায় */
 @Composable
 fun DownloadDialog(
     lecture: Lecture,
@@ -126,6 +127,37 @@ fun DownloadDialog(
     onDismiss: () -> Unit,
     onPlayOffline: (String) -> Unit,
     onDeleteVideo: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        DownloadPanel(
+            lecture = lecture,
+            subjectId = subjectId,
+            subjectName = subjectName,
+            chapterName = chapterName,
+            onDismiss = onDismiss,
+            onPlayOffline = onPlayOffline,
+            onDeleteVideo = onDeleteVideo,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp)
+                .verticalScroll(rememberScrollState())
+        )
+    }
+}
+
+@Composable
+fun DownloadPanel(
+    lecture: Lecture,
+    subjectId: String,
+    subjectName: String,
+    chapterName: String,
+    onDismiss: () -> Unit,
+    onPlayOffline: (String) -> Unit,
+    onDeleteVideo: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -223,28 +255,19 @@ fun DownloadDialog(
         }
     }
 
-    Dialog(
-        // ডাউনলোড চললে Back/বাইরে ট্যাপ = Hide (ডাউনলোড থামে না)
-        onDismissRequest = { if (!localBusy) onDismiss() },
-        properties = DialogProperties(
-            dismissOnBackPress = !localBusy,
-            dismissOnClickOutside = !localBusy,
-            usePlatformDefaultWidth = false
-        )
+    // প্লেয়ার পেজের ভেতরে inline প্যানেল (পপআপ নয়) — "ব্রাউজারে শিট দেখুন" বাটনের নিচে
+    // দেখায় এবং পুরো পেজের সাথে scrollable থাকে।
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(28.dp))
+            .background(BgGrad)
     ) {
-        Box(
+        Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(BgGrad)
+                .padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Column(
-                modifier = Modifier
-                    .verticalScroll(rememberScrollState())
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
                 // ---------- Header ----------
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -471,4 +494,3 @@ fun DownloadDialog(
             }
         }
     }
-}
