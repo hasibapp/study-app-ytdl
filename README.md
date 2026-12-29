@@ -14,8 +14,8 @@ Android study-tracker app (package: `com.studytracker.hasib`) with YouTube/Web v
 | Signing (SHA-1) | `3F:16:6F:5C:8B:8A:B4:9B:71:18:15:6E:E6:94:C1:DF:7A:7A:5C:E1` |
 | Signing (SHA-256) | `F8:B9:E9:3C:42:B6:77:7F:6E:26:C8:84:66:B1:ED:52:90:A4:AC:9B:EA:08:DE:E8:46:6B:E8:B7:E8:E4:13:68` |
 | Keystore | `debug.keystore` (alias `androiddebugkey`, same key as previous releases) |
-| APK size | build-এর পরে আপডেট হবে |
-| SHA-256 (APK) | build-এর পরে আপডেট হবে |
+| APK size | `61,883,184` bytes (≈ 59.02 MiB) |
+| SHA-256 (APK) | `f51eb91ac8184165325240df756d485ad5e3f87f0c8ea4c022859865c2a73f0c` |
 
 ### Download APK (v2.2.0)
 
