@@ -2,42 +2,38 @@
 
 Android study-tracker app (package: `com.studytracker.hasib`) with YouTube/Web video playback, offline video download (yt-dlp engine), PDF study materials, notes, built-in Gemini AI browser, and Google Drive backup.
 
-## Latest Release (v2.3.0)
+## Latest Release (v2.4.0)
 
 | Field | Value |
 |---|---|
-| APK name | `Study_App_YTDL_v2.3.0.apk` |
-| Version | `2.3.0` (versionCode `13`) |
+| APK name | `Study_App_YTDL_v2.4.0.apk` |
+| Version | `2.4.0` (versionCode `14`) |
 | Package | `com.studytracker.hasib` |
 | Min / Target SDK | 24 / 36 |
 | ABI | `arm64-v8a` |
 | Signing (SHA-1) | `3F:16:6F:5C:8B:8A:B4:9B:71:18:15:6E:E6:94:C1:DF:7A:7A:5C:E1` |
 | Signing (SHA-256) | `F8:B9:E9:3C:42:B6:77:7F:6E:26:C8:84:66:B1:ED:52:90:A4:AC:9B:EA:08:DE:E8:46:6B:E8:B7:E8:E4:13:68` |
 | Keystore | `debug.keystore` (alias `androiddebugkey`, same key as previous releases) |
-| APK size | `61,893,337` bytes (≈ 59.03 MiB) |
-| SHA-256 (APK) | `e956077b60f8828f909a69030248ec88b15683b90958fcba071245c4c3115b65` |
+| APK size | `61,895,841` bytes (≈ 59.03 MiB) |
+| SHA-256 (APK) | `d366c59ed6cb754f5a99726189a6b9b53784d19732f76e2514f5bfdbba37c89a` |
 
-### Download APK (v2.3.0)
+### Download APK (v2.4.0)
 
 ```text
-https://github.com/hasibapp/study-app-ytdl/releases/download/v2.3.0/Study_App_YTDL_v2.3.0.apk
+https://github.com/hasibapp/study-app-ytdl/releases/download/v2.4.0/Study_App_YTDL_v2.4.0.apk
 ```
 
-- Release page: https://github.com/hasibapp/study-app-ytdl/releases/tag/v2.3.0
+- Release page: https://github.com/hasibapp/study-app-ytdl/releases/tag/v2.4.0
 - Actions build: https://github.com/hasibapp/study-app-ytdl/actions
-- Release-এ অতিরিক্ত ফাইল: `Study_App_YTDL_v2.3.0-source.zip`, ঠিক করা সম্পূর্ণ সোর্স `Study_App_YTDL_v17_12-29.zip` এবং মূল আপলোডকৃত `Study_App_YTDL_v15_12-29.zip`
+- Release-এ অতিরিক্ত ফাইল: `Study_App_YTDL_v2.4.0-source.zip`
 
-## What's new in v2.3.0
+## What's new in v2.4.0
 
-- **Player Lens button:** ভিডিও প্লেয়ারের নিচে ডান দিকে আগের ৪টি আইকনের (camera, note, settings, fullscreen) সাথে ৫নং **Google Lens** আইকন যোগ করা হয়েছে — ক্লিক করলে কন্ট্রোল লুকিয়ে বর্তমান ভিডিও ফ্রেম ক্যাপচার হয়ে Google Lens-এ যায় (pdf-gallery-র Lens লঞ্চার পোর্ট করা)।
-- **AI Browser top-bar Paste:** Gemini ব্রাউজারের উপরে 🔒 আইকনের পাশে 📋 Paste আইকন — ক্লিক করলে মোবাইলের ক্লিপবোর্ডে থাকা সর্বশেষ কপি করা টেক্সট সরাসরি Gemini-র চ্যাটবক্সে auto-paste হয়।
-- **Smart Mapping Paste:** Smart Mapping ডায়ালগে `copy` বাটনের পাশে `paste` বাটন — ক্লিপবোর্ডের লিংক/টেক্সট এক ক্লিকে বসে (বাটনগুলো ছোট স্ক্রিনে auto-wrap হয়)।
-- আগের v2.2.0-এর Gemini লগইন সেশন, Chrome UA, কুকি ফ্লাশ সব বজায় আছে।
-
-- **AI Browser (Gemini) fix:** `https://gemini.google.com/app` opens inside the app's built-in browser like image 01 (top bar: 🔒 `gemini.google.com` + reload; bottom nav AI tab / video-player side panel).
-- **Gemini login persistence:** Once logged in, the session is remembered across app restarts (persistent cookies + third-party cookies + DOM storage/database, `CookieManager.flush()` on page finish and app pause).
-- **Google sign-in compatibility:** WebView User-Agent is converted from the default WebView UA (removing `; wv` / `Version/4.0`) to a standard Chrome Mobile UA so Google does not block sign-in inside the WebView.
-- **Better WebView handling:** Keyboard inset padding (`imePadding`), in-WebView back navigation before closing the AI tab, external non-http(s) links routed to system apps, progress bar and error message.
+- **Download প্যানেল (player পেজে inline + scrollable):** ভিডিও প্লেয়ারের Download বাটনে আর আলাদা popup/dialog খোলে না — প্লেয়ারের নিচে "ব্রাউজারে শিট দেখুন (আগের মতো)" বাটনের ঠিক নিচে ডাউনলোডার কার্ডটি inline দেখায় এবং পুরো পেজের সাথেই স্ক্রল হয়। ফরম্যাট চিপ ও বাটন কাটা যাওয়ার সমস্যা ঠিক করা হয়েছে (সাবজেক্ট পেজের ⋮ মেনু থেকে ডাউনলোড খুললে আগের মতো scrollable popup-ই থাকে)।
+- **Fullscreen AI আইকন:** YouTube fullscreen প্লেয়ারে উপরে ডানদিকে স্পিকার / CC / সেটিংস আইকনের পাশে আগের **AI** আইকন (`ic_ai`) যোগ করা হয়েছে — চাপলে পাশের প্যানেলে AI (Gemini) খোলে।
+- **AI Paste + Auto-send:** AI ব্রাউজারের উপরে 📋 Paste আইকনে ক্লিক করলে ক্লিপবোর্ডের টেক্সট Gemini-র চ্যাটবক্সে পেস্ট হয়ে **সাথে সাথেই send** হয়ে যায় (Send বাটন ক্লিক, না পেলে Enter)।
+- **Back to classes (মিনি-প্লেয়ার নয়):** প্লেয়ারের "Back to classes" বাটনে চাপলে এখন মিনি-প্লেয়ার আসে না — প্লেয়ার বন্ধ হয়ে সরাসরি ক্লাস/সাবজেক্ট পেজে ফেরে। অন্য সব ক্ষেত্রে (সিস্টেম Back, swipe-down, minimize) আগের মতোই মিনি-প্লেয়ার আসে।
+- আগের v2.3.0-এর Google Lens বাটন, Gemini paste, Smart Mapping paste ও লগইন সেশন সব বজায় আছে।
 
 ## Main Features (code-based)
 
