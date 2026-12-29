@@ -11,7 +11,7 @@ permissions:
 
 env:
   APP_VERSION: "2.0.0"
-  EXPECTED_SHA1: "3F:16:6F:5C:8B:8A:B4:9B:71:18:15:6E:E6:94:C1:DF:7A:7A:5C:E1"
+  EXPECTED_SHA1: "3f166f5c8b8ab49b7118156ee694c1df7a7a5ce1"
 
 jobs:
   build:
@@ -60,10 +60,11 @@ jobs:
           APK="app/build/outputs/apk/debug/app-debug.apk"
           echo "=== New APK cert ==="
           "$APKSIGNER" verify --print-certs "$APK" | tee new-apksigner.txt
-          NEW_SHA1=$(grep -oP 'SHA-1 digest: \K[0-9A-F:]+' new-apksigner.txt | head -n1)
+          NEW_SHA1=$(grep -oiP 'SHA-1 digest: \K[0-9A-F:]+' new-apksigner.txt | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
           echo "NEW_SHA1=$NEW_SHA1"
           echo "EXPECTED_SHA1=$EXPECTED_SHA1"
-          if [ "$NEW_SHA1" != "$EXPECTED_SHA1" ]; then
+          EXPECTED_NORM=$(echo "$EXPECTED_SHA1" | tr -d ":" | tr "A-F" "a-f")
+          if [ "$NEW_SHA1" != "$EXPECTED_NORM" ]; then
             echo "ERROR: New APK SHA-1 does not match expected keystore SHA-1"
             exit 1
           fi
@@ -78,7 +79,7 @@ jobs:
           curl -sL -H "Authorization: token $GH_TOKEN" -H "Accept: application/octet-stream" -o /tmp/prev.apk "$PREV_ASSET_URL"
           echo "=== Previous APK cert ==="
           "$APKSIGNER" verify --print-certs /tmp/prev.apk | tee prev-apksigner.txt
-          PREV_SHA1=$(grep -oP 'SHA-1 digest: \K[0-9A-F:]+' prev-apksigner.txt | head -n1)
+          PREV_SHA1=$(grep -oiP 'SHA-1 digest: \K[0-9A-F:]+' prev-apksigner.txt | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
           echo "PREV_SHA1=$PREV_SHA1"
           if [ "$NEW_SHA1" != "$PREV_SHA1" ]; then
             echo "ERROR: New APK SHA-1 ($NEW_SHA1) does not match previous release APK SHA-1 ($PREV_SHA1)"
