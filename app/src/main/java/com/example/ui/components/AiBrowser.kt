@@ -1,10 +1,13 @@
 package com.example.ui.components
 
 import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
 import android.view.ViewGroup
+import android.widget.Toast
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -20,6 +23,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -32,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import org.json.JSONObject
 
 private const val AI_URL = "https://gemini.google.com/app"
 private const val AI_HOST = "gemini.google.com"
@@ -63,6 +68,71 @@ private fun chromeUserAgent(defaultUa: String?): String {
         .replace(Regex("\\s*Build/[^;)]+"), "")
         .trim()
     return cleaned.ifBlank { FALLBACK_CHROME_UA }
+}
+
+/** মোবাইলের ক্লিপবোর্ড থেকে সর্বশেষ কপি করা টেক্সট পড়ে (Android 10+ এ অ্যাপ foreground-এ থাকলে কাজ করে) */
+private fun readClipboardText(context: Context): String {
+    return try {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val clip = cm?.primaryClip
+        if (clip != null && clip.itemCount > 0) {
+            clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+        } else ""
+    } catch (_: Exception) {
+        ""
+    }
+}
+
+/** Gemini-র চ্যাটবক্সে (Quill/contenteditable বা textarea) ক্লিপবোর্ড টেক্সট বসানোর JS — __TEXT__ বদলে JSON string বসে */
+private val GEMINI_PASTE_JS = """
+(function(){
+  var t = __TEXT__;
+  var sels = ['rich-textarea .ql-editor[contenteditable="true"]','.ql-editor[contenteditable="true"]','rich-textarea [contenteditable="true"]','[contenteditable="true"][role="textbox"]','div[contenteditable="true"]','textarea'];
+  var el = null;
+  for (var i = 0; i < sels.length; i++) { var e = document.querySelector(sels[i]); if (e) { el = e; break; } }
+  if (!el) { return 'noeditor'; }
+  el.focus();
+  if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
+    var proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+    var d = Object.getOwnPropertyDescriptor(proto, 'value');
+    if (d && d.set) { d.set.call(el, (el.value || '') + t); } else { el.value = (el.value || '') + t; }
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    return 'ok';
+  }
+  try {
+    var sel = window.getSelection();
+    var range = document.createRange();
+    range.selectNodeContents(el);
+    range.collapse(false);
+    sel.removeAllRanges();
+    sel.addRange(range);
+  } catch (err) {}
+  var ok = false;
+  try { ok = document.execCommand('insertText', false, t); } catch (err2) {}
+  if (!ok) { el.textContent = (el.textContent || '') + t; }
+  el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: t }));
+  return 'ok';
+})()
+""".trimIndent()
+
+/** ক্লিপবোর্ডের টেক্সট Gemini চ্যাটবক্সে auto-paste করে */
+private fun pasteClipboardIntoGemini(context: Context, web: WebView) {
+    val text = readClipboardText(context)
+    if (text.isBlank()) {
+        Toast.makeText(context, "ক্লিপবোর্ডে কোনো টেক্সট নেই", Toast.LENGTH_SHORT).show()
+        return
+    }
+    val js = GEMINI_PASTE_JS.replace("__TEXT__", JSONObject.quote(text))
+    web.evaluateJavascript(js) { result ->
+        val ok = result != null && result.contains("ok")
+        if (!ok) {
+            Toast.makeText(
+                context,
+                "Gemini চ্যাটবক্সে পেস্ট করা যায়নি — আগে লগইন করুন ও চ্যাটবক্স লোড হওয়া পর্যন্ত অপেক্ষা করুন",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 }
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -161,6 +231,10 @@ fun AiBrowser(modifier: Modifier = Modifier, onClose: (() -> Unit)? = null) {
                     maxLines = 1,
                     modifier = Modifier.padding(start = 8.dp).weight(1f)
                 )
+                // ক্লিপবোর্ডের সর্বশেষ কপি করা টেক্সট Gemini চ্যাটবক্সে auto-paste
+                IconButton(onClick = { pasteClipboardIntoGemini(context, web) }) {
+                    Icon(Icons.Default.ContentPaste, "Paste clipboard")
+                }
                 IconButton(onClick = { web.reload() }) {
                     Icon(Icons.Default.Refresh, "Reload")
                 }

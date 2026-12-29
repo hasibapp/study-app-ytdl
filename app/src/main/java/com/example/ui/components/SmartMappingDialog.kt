@@ -7,6 +7,8 @@ import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.EditNote
 import androidx.compose.material.icons.filled.Link
@@ -55,6 +58,7 @@ enum class MappingType {
     TITLES
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SmartMappingDialog(
     type: MappingType,
@@ -187,11 +191,11 @@ fun SmartMappingDialog(
                     }
                 }
 
-                // Action Buttons Row: [link set] (for links) + [সেভ করুন]
-                Row(
+                // Action Buttons: [copy] [paste] [link set] (for links) + [সেভ করুন] — ছোট স্ক্রিনে auto-wrap করে
+                FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     if (type != MappingType.TITLES) {
                         // "copy" button (Requirement 4)
@@ -217,7 +221,37 @@ fun SmartMappingDialog(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("copy", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
+
+                        // "paste" button: ক্লিপবোর্ডের সর্বশেষ কপি করা টেক্সট বসায়
+                        OutlinedButton(
+                            onClick = {
+                                try {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                    val clip = clipboard?.primaryClip
+                                    val text = if (clip != null && clip.itemCount > 0) {
+                                        clip.getItemAt(0).coerceToText(context)?.toString().orEmpty()
+                                    } else ""
+                                    if (text.isBlank()) {
+                                        Toast.makeText(context, "ক্লিপবোর্ডে কোনো টেক্সট নেই", Toast.LENGTH_SHORT).show()
+                                    } else {
+                                        rawInput = if (rawInput.isBlank()) text else rawInput.trimEnd() + "\n" + text
+                                        Toast.makeText(context, "পেস্ট করা হয়েছে", Toast.LENGTH_SHORT).show()
+                                    }
+                                } catch (_: Exception) {
+                                    Toast.makeText(context, "পেস্ট করতে সমস্যা হয়েছে", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("btn_paste_links")
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.ContentPaste,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("paste", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
 
                         // "link set" button (Requirement 4)
                         OutlinedButton(
@@ -245,7 +279,6 @@ fun SmartMappingDialog(
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("link set", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
                     }
 
                     Button(

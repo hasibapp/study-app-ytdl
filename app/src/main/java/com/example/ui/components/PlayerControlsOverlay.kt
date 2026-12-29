@@ -100,6 +100,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
@@ -424,6 +425,28 @@ fun PlayerControlsOverlay(
                         if (ok) "স্ক্রিনশট গ্যালারিতে সেভ হয়েছে 📸" else "স্ক্রিনশট নেওয়া যায়নি",
                         Toast.LENGTH_SHORT
                     ).show()
+                }
+            }
+        }
+    }
+
+    // Google Lens: কন্ট্রোল লুকিয়ে বর্তমান ভিডিও ফ্রেম ক্যাপচার করে Google Lens-এ পাঠায়
+    val doLens: () -> Unit = {
+        val act = activity
+        if (act != null) {
+            scope.launch {
+                hideForCapture = true
+                delay(220)
+                captureWindowRegion(act, android.graphics.Rect(windowBounds)) { bmp ->
+                    hideForCapture = false
+                    val ok = bmp != null && launchGoogleLensWithBitmap(context, bmp)
+                    if (!ok) {
+                        Toast.makeText(
+                            context,
+                            "Google Lens চালু করা যায়নি (Lens/Google অ্যাপ ইনস্টল আছে কি?)",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                 }
             }
         }
@@ -799,6 +822,19 @@ fun PlayerControlsOverlay(
                         Spacer(modifier = Modifier.weight(1f))
 
                         // -------- ডান পাশ --------
+                        // Google Lens (বর্তমান ভিডিও ফ্রেম Lens-এ পাঠায়)
+                        IconButton(
+                            onClick = { interactionTick++; doLens() },
+                            modifier = Modifier.size(btn)
+                        ) {
+                            Icon(
+                                painter = painterResource(com.example.R.drawable.ic_google_lens),
+                                contentDescription = "Google Lens",
+                                tint = Color.White,
+                                modifier = Modifier.size(ico)
+                            )
+                        }
+
                         // camera (screenshot)
                         PlayerIconButton(Icons.Default.PhotoCamera, "Screenshot", box = btn, iconSize = ico) {
                             interactionTick++; doScreenshot()

@@ -20,9 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /** YouTube এর নিজস্ব টাইমলাইনের নিচে app এর ৮টা বাটন (player কে ঢাকে না)। */
 @Composable
@@ -40,8 +43,10 @@ fun YouTubeButtonBar(
     var muted by remember { mutableStateOf(audio.isStreamMute(AudioManager.STREAM_MUSIC)) }
     var menu by remember { mutableStateOf(false) }
     var quick by remember { mutableStateOf(false) }
+    var hideBarForCapture by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    if (!visible && !menu && !quick) return
+    if ((!visible && !menu && !quick) || hideBarForCapture) return
 
     @Composable
     fun Btn(icon: ImageVector, desc: String, onClick: () -> Unit) {
@@ -75,6 +80,36 @@ fun YouTubeButtonBar(
             )
         }
         Spacer(Modifier.weight(1f))
+        IconButton(onClick = {
+            val v = videoView
+            val act = activity
+            if (act != null && v != null) {
+                val at = IntArray(2)
+                v.getLocationInWindow(at)
+                val rect = android.graphics.Rect(at[0], at[1], at[0] + v.width, at[1] + v.height)
+                scope.launch {
+                    hideBarForCapture = true
+                    delay(220)
+                    captureWindowRegion(act, rect) { bmp ->
+                        hideBarForCapture = false
+                        val ok = bmp != null && launchGoogleLensWithBitmap(context, bmp)
+                        if (!ok) {
+                            Toast.makeText(
+                                context,
+                                "Google Lens চালু করা যায়নি (Lens/Google অ্যাপ ইনস্টল আছে কি?)",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                }
+            }
+        }) {
+            Icon(
+                painter = painterResource(com.example.R.drawable.ic_google_lens),
+                contentDescription = "Google Lens",
+                tint = Color.White
+            )
+        }
         Btn(Icons.Default.PhotoCamera, "Screenshot") {
             val v = videoView
             if (activity != null && v != null) {

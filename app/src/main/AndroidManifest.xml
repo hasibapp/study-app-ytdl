@@ -15,6 +15,16 @@
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
+    <!-- Google Lens (player-এর Lens বাটন) ও ইমেজ শেয়ারের জন্য অন্য অ্যাপ খুঁজতে (Android 11+) -->
+    <queries>
+        <package android:name="com.google.ar.lens" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="image/*" />
+        </intent>
+    </queries>
+
     <application
         android:allowBackup="true"
         android:extractNativeLibs="true"
@@ -57,6 +67,17 @@
             android:name=".util.VideoDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <!-- Lens বাটনের স্ক্রিনশট/ফ্রেম cache থেকে Google Lens-এ শেয়ার করার জন্য -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 
 </manifest>
