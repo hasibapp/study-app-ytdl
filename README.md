@@ -1,35 +1,41 @@
 # Study App YTDL (Study Tracker)
 
-Android study-tracker app (package: `com.studytracker.hasib`) with YouTube/Web video playback, offline video download (yt-dlp engine), PDF study materials, notes, AI browser panel, and Google Drive backup.
+Android study-tracker app (package: `com.studytracker.hasib`) with YouTube/Web video playback, offline video download (yt-dlp engine), PDF study materials, notes, built-in Gemini AI browser, and Google Drive backup.
 
-## Latest Release (v2.1.0)
+## Latest Release (v2.2.0)
 
 | Field | Value |
 |---|---|
-| APK name | `Study_App_YTDL_v2.1.0.apk` |
-| Version | `2.1.0` (versionCode `11`) |
+| APK name | `Study_App_YTDL_v2.2.0.apk` |
+| Version | `2.2.0` (versionCode `12`) |
 | Package | `com.studytracker.hasib` |
 | Min / Target SDK | 24 / 36 |
 | ABI | `arm64-v8a` |
 | Signing (SHA-1) | `3F:16:6F:5C:8B:8A:B4:9B:71:18:15:6E:E6:94:C1:DF:7A:7A:5C:E1` |
 | Signing (SHA-256) | `F8:B9:E9:3C:42:B6:77:7F:6E:26:C8:84:66:B1:ED:52:90:A4:AC:9B:EA:08:DE:E8:46:6B:E8:B7:E8:E4:13:68` |
-| APK size | `61,879,884` bytes (≈ 59.01 MiB) |
-| SHA-256 (APK) | `06b7d7186f449d29844a8499489fcfef2e0e89540abccd2bb15e1b8c394c685b` |
 | Keystore | `debug.keystore` (alias `androiddebugkey`, same key as previous releases) |
+| APK size | build-এর পরে আপডেট হবে |
+| SHA-256 (APK) | build-এর পরে আপডেট হবে |
 
-### Download APK (v2.1.0)
+### Download APK (v2.2.0)
 
 ```text
-https://github.com/hasibapp/study-app-ytdl/releases/download/v2.1.0/Study_App_YTDL_v2.1.0.apk
+https://github.com/hasibapp/study-app-ytdl/releases/download/v2.2.0/Study_App_YTDL_v2.2.0.apk
 ```
 
-- Release page: https://github.com/hasibapp/study-app-ytdl/releases/tag/v2.1.0
+- Release page: https://github.com/hasibapp/study-app-ytdl/releases/tag/v2.2.0
 - Actions build: https://github.com/hasibapp/study-app-ytdl/actions
-- Release-এ অতিরিক্ত ফাইল: `Study_App_YTDL_v2.1.0-source.zip` এবং মূল আপলোডকৃত `Study_App_YTDL_v14_12-29.zip`
+
+## What's new in v2.2.0
+
+- **AI Browser (Gemini) fix:** `https://gemini.google.com/app` opens inside the app's built-in browser like image 01 (top bar: 🔒 `gemini.google.com` + reload; bottom nav AI tab / video-player side panel).
+- **Gemini login persistence:** Once logged in, the session is remembered across app restarts (persistent cookies + third-party cookies + DOM storage/database, `CookieManager.flush()` on page finish and app pause).
+- **Google sign-in compatibility:** WebView User-Agent is converted from the default WebView UA (removing `; wv` / `Version/4.0`) to a standard Chrome Mobile UA so Google does not block sign-in inside the WebView.
+- **Better WebView handling:** Keyboard inset padding (`imePadding`), in-WebView back navigation before closing the AI tab, external non-http(s) links routed to system apps, progress bar and error message.
 
 ## Main Features (code-based)
 
-- **Built-in AI Browser panel:** In-app AI chat WebView browser that can open as a side panel next to the video player or in tabs (`AiBrowser.kt`).
+- **Built-in AI Browser panel (Gemini):** In-app WebView opening `https://gemini.google.com/app` with persistent login session; usable as the bottom-nav AI tab or side panel beside the video player (`AiBrowser.kt`).
 - **Subject / Chapter / Lecture organizer:** Study content structured as Subjects → Papers/Chapters → Lectures (`Subject`, `Paper`, `Chapter`, `Lecture` in `model/StudyModels.kt`).
 - **Home & subject browsing UI:** Home screen, subject detail screen, and analytics screens (`ui/screens/*`).
 - **Built-in video player:** In-app lecture playback with custom controls/overlay, mini-player overlay, and next/previous navigation (`VideoPlayerView.kt`, `ExoPlayerView.kt`, `PlayerControlsOverlay.kt`, `MiniPlayerOverlay.kt`).

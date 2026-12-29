@@ -70,6 +70,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Gemini লগইন সেশন/কুকি নিরাপদে ডিস্কে সংরক্ষণ
+        runCatching { android.webkit.CookieManager.getInstance().flush() }
+    }
+
     override fun onNewIntent(intent: android.content.Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

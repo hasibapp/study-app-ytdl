@@ -10,7 +10,7 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION: "2.1.0"
+  APP_VERSION: "2.2.0"
   EXPECTED_SHA1: "3f166f5c8b8ab49b7118156ee694c1df7a7a5ce1"
 
 jobs:
@@ -69,8 +69,8 @@ jobs:
             exit 1
           fi
 
-          echo "=== Download previous release APK (v2.0.0) for SHA-1 comparison ==="
-          PREV_TAG="v2.0.0"
+          echo "=== Download previous release APK (v2.1.0) for SHA-1 comparison ==="
+          PREV_TAG="v2.1.0"
           PREV_ASSET_URL=$(gh api repos/${GITHUB_REPOSITORY}/releases/tags/${PREV_TAG} --jq '.assets[] | select(.name | endswith(".apk")) | .url' | head -n1)
           if [ -z "$PREV_ASSET_URL" ]; then
             echo "ERROR: Could not find previous release APK asset for ${PREV_TAG}"
@@ -113,13 +113,13 @@ jobs:
           body: |
             ## Study App YTDL v${{ env.APP_VERSION }}
 
-            GitHub Actions দিয়ে স্বয়ংক্রিয়ভাবে বিল্ড ও সিগনেচার-যাচাইকৃত APK (আগের v2.0.0-এর একই keystore দিয়ে signed)।
+            GitHub Actions দিয়ে স্বয়ংক্রিয়ভাবে বিল্ড ও সিগনেচার-যাচাইকৃত APK (আগের v2.1.0-এর একই keystore দিয়ে signed)।
 
             ### APK info
             - APK: `Study_App_YTDL_v${{ env.APP_VERSION }}.apk`
-            - Version: `${{ env.APP_VERSION }}` (versionCode 11)
+            - Version: `${{ env.APP_VERSION }}` (versionCode 12)
             - Package: `com.studytracker.hasib`
-            - Signing SHA-1: `${{ env.EXPECTED_SHA1 }}` (verified against v2.0.0 release APK)
+            - Signing SHA-1: `${{ env.EXPECTED_SHA1 }}` (verified against v2.1.0 release APK)
 
             ### Download
             নিচের Assets সেকশন থেকে `Study_App_YTDL_v${{ env.APP_VERSION }}.apk` ডাউনলোড করুন।
