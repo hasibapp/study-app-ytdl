@@ -182,7 +182,9 @@ fun NativePdfRendererView(
     initialIndex: Int = 0,
     initialFrac: Float = 0f,
     /** স্ক্রল থামলে (≈০.৫ সেকেন্ড পর) ও বন্ধ হওয়ার সময় ডাকা হয় */
-    onPositionChanged: ((index: Int, frac: Float) -> Unit)? = null
+    onPositionChanged: ((index: Int, frac: Float) -> Unit)? = null,
+    /** স্ক্রিনের সবচেয়ে বেশি জায়গা জুড়ে থাকা পৃষ্ঠা (index) */
+    onPageVisible: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
@@ -260,6 +262,15 @@ fun NativePdfRendererView(
 
     val listState = rememberLazyListState()
     val positionCb by rememberUpdatedState(onPositionChanged)
+    val pageCb by rememberUpdatedState(onPageVisible)
+    LaunchedEffect(listState) {
+        snapshotFlow {
+            val info = listState.layoutInfo
+            info.visibleItemsInfo.maxByOrNull {
+                minOf(it.offset + it.size, info.viewportEndOffset) - maxOf(it.offset, info.viewportStartOffset)
+            }?.index
+        }.collectLatest { index -> if (index != null) pageCb?.invoke(index) }
+    }
 
     // ▶ সর্বশেষ দেখা পৃষ্ঠায় ফিরে যাওয়া (resume)
     LaunchedEffect(renderer) {

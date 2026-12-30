@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material3.Scaffold
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.nativeCanvas
@@ -202,7 +203,10 @@ fun StudyTrackerApp(viewModel: StudyViewModel) {
             when {
                 showRecentDialog -> {
                     androidx.activity.compose.BackHandler { showRecentDialog = false }
-                    com.example.ui.components.AiBrowser(Modifier.padding(innerPadding))
+                    // padding-কে consumed ধরা হলে imePadding কীবোর্ডের বাড়তি অংশটুকুই যোগ করে
+                    com.example.ui.components.AiBrowser(
+                        Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+                    )
                 }
                 // Downloads: ফুল-স্ক্রিন পেজ, শুধু ডাউনলোড করা ভিডিও
                 showDownloadsScreen && !showDetailedAnalytics -> {

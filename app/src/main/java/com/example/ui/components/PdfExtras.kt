@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.delay
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -98,6 +100,43 @@ fun FullscreenPdfDialog(offlineFile: File?, previewUrl: String, onClose: () -> U
                 }
             }
         }
+    }
+}
+
+/** ডানপাশের সরল রেখা + হ্যান্ডেল: টেনে বা ট্যাপ করে যেকোনো পৃষ্ঠায় যাওয়া */
+@Composable
+private fun PageScrubber(page: Int, count: Int, onPage: (Int) -> Unit) {
+    val onPageNow by rememberUpdatedState(onPage)
+    BoxWithConstraints(
+        Modifier.width(44.dp).fillMaxHeight().pointerInput(count) {
+            val half = 20.dp.toPx()
+            fun jump(y: Float) {
+                val track = (size.height - half * 2).coerceAtLeast(1f)
+                onPageNow((((y - half) / track).coerceIn(0f, 1f) * (count - 1)).roundToInt())
+            }
+            awaitEachGesture {
+                val down = awaitFirstDown()
+                down.consume()
+                jump(down.position.y)
+                do {
+                    val event = awaitPointerEvent()
+                    event.changes.firstOrNull { it.id == down.id && it.pressed }?.let {
+                        jump(it.position.y); it.consume()
+                    }
+                } while (event.changes.any { it.pressed })
+            }
+        }
+    ) {
+        val frac = if (count > 1) page.toFloat() / (count - 1) else 0f
+        Box(
+            Modifier.align(Alignment.Center).padding(vertical = 20.dp)
+                .width(2.dp).fillMaxHeight().background(Color(0xFF64748B))
+        )
+        Box(
+            Modifier.align(Alignment.TopCenter).offset(y = (maxHeight - 40.dp) * frac)
+                .size(40.dp).clip(CircleShape).background(Color(0xFFE2E8F0)),
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Default.DragHandle, "Scroll pages", tint = Color(0xFF0B1120)) }
     }
 }
 
@@ -203,7 +242,7 @@ private fun saveDrawnPdf(renderer: PdfRenderer, target: File, strokes: List<Draw
 
 /** PDF-এর উপর আঁকা: রং, মোটা-চিকন, eraser, undo, redo, save */
 @Composable
-fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
+fun PdfDrawDialog(file: File, initialPage: Int = 0, onSaved: () -> Unit, onClose: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val renderer = remember {
@@ -220,7 +259,7 @@ fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
     // renderer বন্ধ করা GC-র হাতে ছাড়া হয়নি; ব্যাকগ্রাউন্ড রেন্ডারের সাথে lock করে বন্ধ হয়
     DisposableEffect(Unit) { onDispose { synchronized(renderer) { runCatching { renderer.close() } } } }
 
-    var page by remember { mutableIntStateOf(0) }
+    var page by remember { mutableIntStateOf(initialPage.coerceIn(0, (renderer.pageCount - 1).coerceAtLeast(0))) }
     val strokes = remember { mutableStateListOf<DrawStroke>() }
     val redo = remember { mutableStateListOf<DrawStroke>() }
     val current = remember { mutableStateListOf<Offset>() }
@@ -228,12 +267,15 @@ fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
     var widthFrac by remember { mutableFloatStateOf(0.005f) }
     var erasing by remember { mutableStateOf(false) }
     var showColors by remember { mutableStateOf(false) }
+    var eraserFrac by remember { mutableFloatStateOf(0.025f) }
+    var showEraser by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
     var zoom by remember { mutableFloatStateOf(1f) }
     var pan by remember { mutableStateOf(Offset.Zero) }
 
     val bitmap by produceState<Bitmap?>(null, page) {
         value = null
+        delay(60) // দ্রুত স্ক্রলের সময় মাঝের পৃষ্ঠাগুলো রেন্ডার না করা
         value = withContext(Dispatchers.IO) { runCatching { renderPage(renderer, page, 1600) }.getOrNull() }
     }
     fun goTo(p: Int) {
@@ -248,9 +290,11 @@ fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 ToolButton(Icons.Default.Close, "Close") { requestClose() }
-                ToolButton(Icons.Default.Palette, "Colour", tint = color) { showColors = !showColors; erasing = false }
-                ToolButton(Icons.Default.Edit, "Pen", selected = !erasing) { erasing = false }
-                ToolButton(Icons.Default.AutoFixNormal, "Eraser", selected = erasing) { erasing = true; showColors = false }
+                ToolButton(Icons.Default.Palette, "Colour", tint = color) { showColors = !showColors; showEraser = false; erasing = false }
+                ToolButton(Icons.Default.Edit, "Pen", selected = !erasing) { erasing = false; showEraser = false }
+                ToolButton(Icons.Default.AutoFixNormal, "Eraser", selected = erasing) {
+                    showEraser = !erasing || !showEraser; erasing = true; showColors = false
+                }
                 ToolButton(Icons.Default.Undo, "Undo", enabled = strokes.isNotEmpty() && !saving) {
                     val s = strokes.removeAt(strokes.lastIndex); redo.add(s); if (s.page != page) goTo(s.page)
                 }
@@ -305,8 +349,24 @@ fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
 
             var boxW by remember { mutableFloatStateOf(0f) }
             var boxH by remember { mutableFloatStateOf(0f) }
+            if (showEraser) {
+                // বৃত্তটি পৃষ্ঠার উপর eraser-এর আসল মাপ দেখায়
+                val ratio = bitmap?.let { it.width.toFloat() / it.height } ?: 0.7f
+                val diameter = with(LocalDensity.current) { (eraserFrac * minOf(boxW, boxH * ratio) * zoom).toDp() }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Eraser সাইজ", color = Color.White, fontSize = 11.sp)
+                    Slider(
+                        value = eraserFrac, valueRange = 0.008f..0.1f, onValueChange = { eraserFrac = it },
+                        modifier = Modifier.weight(1f).padding(horizontal = 10.dp)
+                    )
+                    Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(diameter.coerceIn(3.dp, 56.dp)).clip(CircleShape).background(Color.White))
+                    }
+                }
+            }
+            Row(Modifier.fillMaxWidth().weight(1f)) {
             BoxWithConstraints(
-                Modifier.fillMaxWidth().weight(1f).clipToBounds()
+                Modifier.weight(1f).fillMaxHeight().clipToBounds()
                     .pointerInput(Unit) {
                         detectPdfPinch(onGesture = { centroid, drag, change ->
                             val new = (zoom * change).coerceIn(1f, 4f)
@@ -355,7 +415,7 @@ fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
                                             }
                                         } while (event.changes.any { it.pressed })
                                         if (!cancelled) {
-                                            val w = if (erasing) widthFrac * 5 else widthFrac
+                                            val w = if (erasing) eraserFrac else widthFrac
                                             strokes.add(DrawStroke(page, color.toArgb(), w, erasing, current.toList()))
                                             redo.clear()
                                         }
@@ -364,7 +424,7 @@ fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
                                 }
                             ) {
                                 val live = if (current.isEmpty()) null else DrawStroke(
-                                    page, color.toArgb(), if (erasing) widthFrac * 5 else widthFrac, erasing, current.toList()
+                                    page, color.toArgb(), if (erasing) eraserFrac else widthFrac, erasing, current.toList()
                                 )
                                 val visible = strokes.filter { it.page == page } + listOfNotNull(live)
                                 drawIntoCanvas { paintStrokes(it.nativeCanvas, visible, size.width, size.height) }
@@ -373,6 +433,8 @@ fun PdfDrawDialog(file: File, onSaved: () -> Unit, onClose: () -> Unit) {
                     }
                 }
                 if (saving) CircularProgressIndicator(Modifier.align(Alignment.Center), color = Color(0xFF4ADE80))
+            }
+            PageScrubber(page, renderer.pageCount) { if (it != page && !saving) goTo(it) }
             }
             Row(
                 Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center,

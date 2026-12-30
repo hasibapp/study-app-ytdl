@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION: "2.5.0"
-  PREV_TAG: "v2.4.0"
+  APP_VERSION: "2.6.0"
+  PREV_TAG: "v2.5.0"
   EXPECTED_SHA1: "3f166f5c8b8ab49b7118156ee694c1df7a7a5ce1"
 
 jobs:
@@ -117,17 +117,16 @@ jobs:
 
             ### APK info
             - APK: `Study_App_YTDL_v${{ env.APP_VERSION }}.apk`
-            - Version: `${{ env.APP_VERSION }}` (versionCode 15)
+            - Version: `${{ env.APP_VERSION }}` (versionCode 16)
             - Package: `com.studytracker.hasib`
             - Signing SHA-1: `${{ env.EXPECTED_SHA1 }}` (verified against ${{ env.PREV_TAG }} release APK)
 
             ### What's new in v${{ env.APP_VERSION }}
-            - **Smart Link Mapping T:P:** প্রতিটি ক্লাসের জন্য T:P PDF লিঙ্ক ম্যাপিং — `same all` দিয়ে একই PDF সব ক্লাসে বসানো যায়, না থাকলে `N/A`।
-            - **T:P PDF প্যানেল ও Fullscreen আইকন:** প্লেয়ারের পাশের প্যানেলে ক্লাস স্লাইডের বদলে T:P PDF খোলার সুবিধা; YouTube fullscreen-এ উপরে ডানদিকে T:P PDF আইকন।
-            - **PDF আঁকা ও সেভ:** ডাউনলোড করা T:P PDF-এ পেন/ইরেজার দিয়ে আঁকা যায় এবং সেভ করা যায়।
-            - **PDF Full screen ও Save to File:** PDF ফুল স্ক্রিনে দেখা (জুম/রোটেট) এবং ফোনের যেকোনো ফোল্ডারে `save to File`।
-            - **Class নম্বর শিরোনাম:** প্লেয়ারের শিরোনামে `CLASS`-এর বদলে `Class 03` ধাঁচে ক্লাস নম্বর দেখায়।
-            - **Bug fixes:** আলাদা অধ্যায়ের লেকচারে ভুল class slide দেখানো ঠিক; ভুল অধ্যায়ে সম্পন্ন/favorite/edit, mapping-এ লেকচার মুছে যাওয়া ও লিঙ্ক সরে যাওয়া ঠিক; ভিডিও নোট backup/restore ও Recent নোট ঠিক করা হয়েছে।
+            - **AI পেজের কীবোর্ড ফাঁকা অংশ ঠিক:** Gemini AI ব্রাউজারে কীবোর্ড ওঠার সময় নিচে বাড়তি ফাঁকা জায়গা আসার সমস্যা ঠিক করা হয়েছে (`consumeWindowInsets`)।
+            - **PDF পৃষ্ঠা scroll handle:** PDF ভিউয়ারের ডান পাশে সরল রেখা + হ্যান্ডেল — টেনে বা ট্যাপ করে যেকোনো পৃষ্ঠায় সরাসরি যাওয়া যায়।
+            - **PDF আঁকা বর্তমান পৃষ্ঠায়:** আঁকার ডায়ালগ খুললে ভিউয়ারে যে পৃষ্ঠা দেখা যাচ্ছে, সেই পৃষ্ঠা থেকেই শুরু হয়।
+            - **Eraser সাইজ কন্ট্রোল:** ইরেজারে ট্যাপ করলে সাইজ স্লাইডার ও আসল মাপের গোল প্রিভিউ দেখায়; স্ক্রলের সময় মাঝের পৃষ্ঠা রেন্ডার বন্ধ থাকায় দ্রুত স্ক্রল।
+            - আগের v2.5.0-এর Smart Link Mapping T:P, T:P PDF প্যানেল/ফুলস্ক্রিন আইকন, PDF save to File, Class নম্বর শিরোনাম ও bug fixes সব বজায় আছে।
 
             ### Download
             নিচের Assets সেকশন থেকে `Study_App_YTDL_v${{ env.APP_VERSION }}.apk` ডাউনলোড করুন।

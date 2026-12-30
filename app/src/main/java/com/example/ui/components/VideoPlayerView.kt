@@ -1462,6 +1462,7 @@ fun InAppPdfSlidesViewer(
     var showOfflineInfoDialog by remember { mutableStateOf(false) }
     var showFullscreen by remember { mutableStateOf(false) }
     var showDraw by remember { mutableStateOf(false) }
+    var visiblePage by remember(resumeKey) { mutableIntStateOf(savedPdfPos?.index ?: 0) }
     var pdfVersion by remember { mutableIntStateOf(0) } // আঁকা সেভ হলে ভিউয়ার রিলোড
 
     var isPdfOffline by remember(subjectId, lectureId) {
@@ -1727,6 +1728,7 @@ fun InAppPdfSlidesViewer(
                     // সর্বশেষ দেখা পৃষ্ঠা থেকে শুরু + স্ক্রল করলে সেভ
                     initialIndex = savedPdfPos?.index ?: 0,
                     initialFrac = savedPdfPos?.frac ?: 0f,
+                    onPageVisible = { visiblePage = it },
                     onPositionChanged = { idx, frac ->
                         if (resumeKey.isNotBlank()) PlaybackStore.savePdf(context, resumeKey, idx, frac, zoomScale)
                     }
@@ -1837,6 +1839,7 @@ fun InAppPdfSlidesViewer(
     if (showDraw) {
         PdfDrawDialog(
             file = offlinePdfFile,
+            initialPage = visiblePage,
             onSaved = { pdfVersion++; showDraw = false },
             onClose = { showDraw = false }
         )
