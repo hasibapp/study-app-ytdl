@@ -267,6 +267,9 @@ fun StudyTrackerApp(viewModel: StudyViewModel) {
                         onBulkMapSheetLinks = { subId, rawText ->
                             viewModel.bulkMapSheetLinks(subId, rawText)
                         },
+                        onBulkMapTpLinks = { subId, rawText ->
+                            viewModel.bulkMapTpLinks(subId, rawText)
+                        },
                         onMapLectureTitles = { subId, rawText ->
                             viewModel.mapLectureTitles(subId, rawText)
                         },
@@ -324,24 +327,27 @@ fun StudyTrackerApp(viewModel: StudyViewModel) {
                 adminHidden = isAdminHidden,
                 onVerifyAdminPassword = { viewModel.verifyAdminPassword(it) },
                 onClose = { viewModel.closePlayer() },
-                onToggleComplete = { viewModel.toggleCompleted(playing.subjectId, playing.lecture.id) },
-                onToggleFavorite = { viewModel.toggleFavorite(playing.subjectId, playing.lecture.id) },
+                onToggleComplete = { viewModel.toggleCompleted(playing.subjectId, playing.lecture.id, playing) },
+                onToggleFavorite = { viewModel.toggleFavorite(playing.subjectId, playing.lecture.id, playing) },
                 onUpdateLecture = { title, videoLink, sheetLink ->
-                    viewModel.updateLecture(playing.subjectId, playing.lecture.id, title, videoLink, sheetLink)
+                    viewModel.updateLecture(playing.subjectId, playing.lecture.id, title, videoLink, sheetLink, playing)
                 },
                 onPlayPreviousLecture = { viewModel.playPreviousLecture() },
                 onPlayNextLecture = { viewModel.playNextLecture() },
                 onUpdateDownloadedVideo = { path ->
-                    viewModel.updateDownloadedVideo(playing.subjectId, playing.lecture.id, path)
+                    viewModel.updateDownloadedVideo(playing.subjectId, playing.lecture.id, path, playing)
                 },
                 onSaveDownloadedVideoFor = { subjectId, lectureId, path ->
-                    viewModel.updateDownloadedVideo(subjectId, lectureId, path)
+                    viewModel.updateDownloadedVideo(
+                        subjectId, lectureId, path,
+                        playing.takeIf { it.subjectId == subjectId && it.lecture.id == lectureId }
+                    )
                 },
                 onDeleteDownloadedVideo = {
-                    viewModel.removeDownloadedVideo(playing.subjectId, playing.lecture.id)
+                    viewModel.removeDownloadedVideo(playing.subjectId, playing.lecture.id, playing)
                 },
                 onSaveVideoNote = { html ->
-                    viewModel.saveVideoNote(playing.subjectId, playing.chapterName, playing.lecture.id, html)
+                    viewModel.saveVideoNote(playing, html)
                 },
                 isMinimized = isPlayerMinimized,
                 onMinimize = { isPlayerMinimized = true },
@@ -373,8 +379,11 @@ fun StudyTrackerApp(viewModel: StudyViewModel) {
                 showSettingsDialog = false
                 viewModel.playLecture(fav.subjectId, fav.subjectName, fav.chapterName, fav.lecture)
             },
-            onRemoveFavorite = { subId, lecId ->
-                viewModel.toggleFavorite(subId, lecId)
+            onRemoveFavorite = { fav ->
+                viewModel.toggleFavorite(
+                    fav.subjectId, fav.lecture.id,
+                    com.example.ui.PlayingLectureState(fav.subjectId, fav.subjectName, fav.chapterName, fav.lecture)
+                )
             },
             onDismiss = { showSettingsDialog = false }
         )

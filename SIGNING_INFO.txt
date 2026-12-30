@@ -6,3 +6,5 @@ Keystore: debug.keystore (project root)
 Alias: androiddebugkey
 Store password: android
 Key password: android
+
+Signing config: app/build.gradle.kts -> signingConfigs.debugConfig (GitHub Actions: gradle assembleDebug)

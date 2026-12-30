@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -103,7 +104,9 @@ fun YouTubeCustomPlayer(
     onMiniClose: () -> Unit = {},
     onMiniExpand: () -> Unit = {},
     onMiniDrag: (Float, Float) -> Unit = { _, _ -> },
-    onMiniDragEnd: () -> Unit = {}
+    onMiniDragEnd: () -> Unit = {},
+    /** fullscreen-এ T:P PDF আইকন */
+    onOpenTpPdf: (() -> Unit)? = null
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var isPlaying by remember { mutableStateOf(true) }
@@ -317,6 +320,17 @@ fun YouTubeCustomPlayer(
                 onToggleNotes = onToggleNotes,
                 onToggleFullscreen = onToggleFullscreen
             )
+            if (isFullscreen && controlsShown && !isNotesOpen && onOpenTpPdf != null) {
+                IconButton(
+                    onClick = { onOpenTpPdf() },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(end = 194.dp)
+                        .size(42.dp)
+                ) {
+                    Icon(Icons.Default.PictureAsPdf, contentDescription = "T:P PDF", tint = Color.White, modifier = Modifier.size(26.dp))
+                }
+            }
             // Fullscreen-এ YouTube-র উপরে ডানদিকের ৩টি আইকনের (স্পিকার / CC / সেটিংস) পাশে AI আইকন
             if (isFullscreen && controlsShown && !isNotesOpen) {
                 IconButton(

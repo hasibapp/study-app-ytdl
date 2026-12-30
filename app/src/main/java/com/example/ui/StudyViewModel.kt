@@ -75,7 +75,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun playRecent(item: com.example.util.RecentVideo) {
-        val lecture = Lecture(id = 900001, title = item.title, link = item.url)
+        val lecture = Lecture(id = 900001, title = item.title, link = item.url, videoNote = recentStore.note(item.url))
         val isYt = !StudyUtils.extractYouTubeVideoId(item.url).isNullOrBlank()
         _activePlayingLecture.value = PlayingLectureState(
             subjectId = "__recent__",
@@ -143,16 +143,16 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** ভিডিও নোট সেভ (প্লেয়ারের নোট প্যানেল থেকে) */
-    fun saveVideoNote(subjectId: String, chapterName: String, lectureId: Int, html: String) {
-        val updated = _subjects.value.withVideoNote(subjectId, chapterName, lectureId, html) ?: return
-        _subjects.value = updated
-        repository.saveSubjects(updated)
-        val playing = _activePlayingLecture.value
-        if (playing != null && playing.subjectId == subjectId &&
-            playing.chapterName == chapterName && playing.lecture.id == lectureId
-        ) {
-            _activePlayingLecture.value = playing.copy(lecture = playing.lecture.copy(videoNote = html))
+    fun saveVideoNote(from: PlayingLectureState, html: String) {
+        if (from.subjectId == "__recent__") {
+            recentStore.saveNote(from.lecture.link, html)
+            val now = _activePlayingLecture.value
+            if (now != null && now.subjectId == "__recent__" && now.lecture.link == from.lecture.link) {
+                _activePlayingLecture.value = now.copy(lecture = now.lecture.copy(videoNote = html))
+            }
+            return
         }
+        editLecture(from.subjectId, from.lecture.id, from) { it.copy(videoNote = html) }
     }
 
     /** সব ডাউনলোড করা ভিডিও (সেটিংস → ডাউনলোড ট্যাব) */
@@ -259,121 +259,83 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         _activePlayingLecture.value = null
     }
 
-    fun playPreviousLecture() {
-        val playing = _activePlayingLecture.value ?: return
-        val currentList = _subjects.value
-        val sub = currentList.firstOrNull { it.id == playing.subjectId } ?: return
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-        val chapter = paper.chapters[cIdx]
+    fun playPreviousLecture() = playNeighbour(-1, "এটিই এই অধ্যায়ের প্রথম ক্লাস")
 
-        val currentIdx = chapter.lectures.indexOfFirst { it.id == playing.lecture.id }
-        if (currentIdx > 0) {
-            val prevLecture = chapter.lectures[currentIdx - 1]
-            playLecture(sub.id, sub.name, chapter.name, prevLecture)
-        } else {
-            showToast("এটিই এই অধ্যায়ের প্রথম ক্লাস")
-        }
+    fun playNextLecture() = playNeighbour(1, "এটিই এই অধ্যায়ের শেষ ক্লাস")
+
+    private fun playNeighbour(step: Int, endMessage: String) {
+        val playing = _activePlayingLecture.value ?: return
+        val spot = locate(playing.subjectId, playing.lecture.id, playing) ?: return
+        val sub = _subjects.value[spot.s]
+        val chapter = sub.papers[spot.p].chapters[spot.c]
+        val next = chapter.lectures.getOrNull(spot.l + step)
+        if (next != null) playLecture(sub.id, sub.name, chapter.name, next) else showToast(endMessage)
     }
 
-    fun playNextLecture() {
-        val playing = _activePlayingLecture.value ?: return
-        val currentList = _subjects.value
-        val sub = currentList.firstOrNull { it.id == playing.subjectId } ?: return
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-        val chapter = paper.chapters[cIdx]
+    private data class Spot(val s: Int, val p: Int, val c: Int, val l: Int)
 
-        val currentIdx = chapter.lectures.indexOfFirst { it.id == playing.lecture.id }
-        if (currentIdx != -1 && currentIdx + 1 < chapter.lectures.size) {
-            val nextLecture = chapter.lectures[currentIdx + 1]
-            playLecture(sub.id, sub.name, chapter.name, nextLecture)
-        } else {
-            showToast("এটিই এই অধ্যায়ের শেষ ক্লাস")
+    /**
+     * লেকচার আইডি প্রতি অধ্যায়ে ১ থেকে শুরু হয়। তাই [from] (যে লেকচার চলছে / যেটিতে ট্যাপ করা হয়েছে) থাকলে
+     * তার অধ্যায় খোঁজা হয়; না থাকলে স্ক্রিনে খোলা অধ্যায়।
+     */
+    private fun locate(subjectId: String, lectureId: Int, from: PlayingLectureState? = null): Spot? {
+        val list = _subjects.value
+        val s = list.indexOfFirst { it.id == subjectId }
+        if (s == -1) return null
+        val sub = list[s]
+        val p0 = sub.activePaperIndex
+        val c0 = sub.activeChapterIndex
+        if (from == null) {
+            val l = sub.papers.getOrNull(p0)?.chapters?.getOrNull(c0)?.lectures?.indexOfFirst { it.id == lectureId } ?: -1
+            return if (l >= 0) Spot(s, p0, c0, l) else null
         }
-    }
-
-    fun updateDownloadedVideo(subjectId: String, lectureId: Int, localPath: String) {
-        val currentList = _subjects.value.toMutableList()
-        val sIdx = currentList.indexOfFirst { it.id == subjectId }
-        if (sIdx == -1) return
-        val sub = currentList[sIdx]
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-        val chapter = paper.chapters[cIdx]
-
-        val updatedLectures = chapter.lectures.map { lec ->
-            if (lec.id == lectureId) {
-                lec.copy(localVideoPath = localPath)
-            } else {
-                lec
+        val all = sub.papers.flatMapIndexed { p, paper ->
+            paper.chapters.flatMapIndexed { c, ch ->
+                ch.lectures.mapIndexedNotNull { l, lec -> if (lec.id == lectureId) Spot(s, p, c, l) else null }
             }
-        }
+        }.sortedByDescending { it.p == p0 && it.c == c0 }
+        fun lecture(t: Spot) = sub.papers[t.p].chapters[t.c].lectures[t.l]
+        val sameName = all.filter { sub.papers[it.p].chapters[it.c].name == from.chapterName }
+        return sameName.firstOrNull { lecture(it) == from.lecture }
+            ?: sameName.firstOrNull { lecture(it).link == from.lecture.link && lecture(it).title == from.lecture.title }
+            ?: sameName.firstOrNull { lecture(it).link == from.lecture.link }
+            ?: all.firstOrNull { lecture(it) == from.lecture } // অধ্যায়ের নাম বদলালে
+            ?: sameName.firstOrNull()
+    }
 
-        val updatedChapter = chapter.copy(lectures = updatedLectures)
-        val updatedChapters = paper.chapters.toMutableList().apply { set(cIdx, updatedChapter) }
-        val updatedPaper = paper.copy(chapters = updatedChapters)
-        val updatedPapers = sub.papers.toMutableList().apply { set(pIdx, updatedPaper) }
-        val updatedSub = sub.copy(papers = updatedPapers)
-
-        currentList[sIdx] = updatedSub
-        _subjects.value = currentList
-        repository.saveSubjects(currentList)
-
+    /** ঠিক ওই একটি লেকচার বদলায়; সেটিই চলতে থাকলে প্লেয়ারও আপডেট। */
+    private fun editLecture(
+        subjectId: String,
+        lectureId: Int,
+        from: PlayingLectureState? = null,
+        change: (Lecture) -> Lecture
+    ): Lecture? {
+        val spot = locate(subjectId, lectureId, from) ?: return null
         val playing = _activePlayingLecture.value
-        if (playing != null && playing.subjectId == subjectId && playing.lecture.id == lectureId) {
-            _activePlayingLecture.value = playing.copy(
-                lecture = playing.lecture.copy(localVideoPath = localPath)
-            )
-        }
+        val isPlayingIt = playing != null && playing.subjectId == subjectId &&
+            locate(subjectId, playing.lecture.id, playing) == spot
+        val list = _subjects.value.toMutableList()
+        val sub = list[spot.s]
+        val paper = sub.papers[spot.p]
+        val chapter = paper.chapters[spot.c]
+        val updated = change(chapter.lectures[spot.l])
+        val lectures = chapter.lectures.toMutableList().apply { set(spot.l, updated) }
+        val chapters = paper.chapters.toMutableList().apply { set(spot.c, chapter.copy(lectures = lectures)) }
+        val papers = sub.papers.toMutableList().apply { set(spot.p, paper.copy(chapters = chapters)) }
+        list[spot.s] = sub.copy(papers = papers)
+        _subjects.value = list
+        repository.saveSubjects(list)
+        if (isPlayingIt) _activePlayingLecture.value = playing!!.copy(lecture = updated)
+        return updated
+    }
+
+    fun updateDownloadedVideo(subjectId: String, lectureId: Int, localPath: String, from: PlayingLectureState? = null) {
+        editLecture(subjectId, lectureId, from) { it.copy(localVideoPath = localPath) } ?: return
         showToast("ভিডিও সফলভাবে সংরক্ষিত হয়েছে! অফলাইনে দেখতে পারবেন")
     }
 
-    fun removeDownloadedVideo(subjectId: String, lectureId: Int) {
-        val currentList = _subjects.value.toMutableList()
-        val sIdx = currentList.indexOfFirst { it.id == subjectId }
-        if (sIdx == -1) return
-        val sub = currentList[sIdx]
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-        val chapter = paper.chapters[cIdx]
-
-        val updatedLectures = chapter.lectures.map { lec ->
-            if (lec.id == lectureId) {
-                lec.copy(localVideoPath = "")
-            } else {
-                lec
-            }
-        }
-
-        val updatedChapter = chapter.copy(lectures = updatedLectures)
-        val updatedChapters = paper.chapters.toMutableList().apply { set(cIdx, updatedChapter) }
-        val updatedPaper = paper.copy(chapters = updatedChapters)
-        val updatedPapers = sub.papers.toMutableList().apply { set(pIdx, updatedPaper) }
-        val updatedSub = sub.copy(papers = updatedPapers)
-
-        currentList[sIdx] = updatedSub
-        _subjects.value = currentList
-        repository.saveSubjects(currentList)
-
-        val playing = _activePlayingLecture.value
-        if (playing != null && playing.subjectId == subjectId && playing.lecture.id == lectureId) {
-            _activePlayingLecture.value = playing.copy(
-                lecture = playing.lecture.copy(localVideoPath = "")
-            )
-        }
+    fun removeDownloadedVideo(subjectId: String, lectureId: Int, from: PlayingLectureState? = null) {
+        editLecture(subjectId, lectureId, from) { it.copy(localVideoPath = "") } ?: return
         showToast("ডাউনলোড করা ফাইলটি মুছে ফেলা হয়েছে")
     }
 
@@ -395,91 +357,15 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleFavorite(subjectId: String, lectureId: Int) {
-        val currentList = _subjects.value.toMutableList()
-        val sIdx = currentList.indexOfFirst { it.id == subjectId }
-        if (sIdx == -1) return
-
-        val sub = currentList[sIdx]
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-        val chapter = paper.chapters[cIdx]
-
-        var newFavState = false
-        val updatedLectures = chapter.lectures.map { lec ->
-            if (lec.id == lectureId) {
-                newFavState = !lec.isFavorite
-                lec.copy(isFavorite = newFavState)
-            } else {
-                lec
-            }
-        }
-
-        val updatedChapter = chapter.copy(lectures = updatedLectures)
-        val updatedChapters = paper.chapters.toMutableList().apply { set(cIdx, updatedChapter) }
-        val updatedPaper = paper.copy(chapters = updatedChapters)
-        val updatedPapers = sub.papers.toMutableList().apply { set(pIdx, updatedPaper) }
-        val updatedSubject = sub.copy(papers = updatedPapers)
-
-        currentList[sIdx] = updatedSubject
-        _subjects.value = currentList
-        repository.saveSubjects(currentList)
-
-        // Also update player state if currently playing
-        val playing = _activePlayingLecture.value
-        if (playing != null && playing.subjectId == subjectId && playing.lecture.id == lectureId) {
-            _activePlayingLecture.value = playing.copy(lecture = playing.lecture.copy(isFavorite = newFavState))
-        }
-
-        showToast(if (newFavState) "ফেভারিটে যোগ করা হলো ❤️" else "ফেভারিট থেকে সরানো হলো")
+    fun toggleFavorite(subjectId: String, lectureId: Int, from: PlayingLectureState? = null) {
+        val updated = editLecture(subjectId, lectureId, from) { it.copy(isFavorite = !it.isFavorite) } ?: return
+        showToast(if (updated.isFavorite) "ফেভারিটে যোগ করা হলো ❤️" else "ফেভারিট থেকে সরানো হলো")
     }
 
-    fun toggleCompleted(subjectId: String, lectureId: Int) {
-        val currentList = _subjects.value.toMutableList()
-        val sIdx = currentList.indexOfFirst { it.id == subjectId }
-        if (sIdx == -1) return
-
-        val sub = currentList[sIdx]
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-        val chapter = paper.chapters[cIdx]
-
-        var newCompletedState = false
-        val updatedLectures = chapter.lectures.map { lec ->
-            if (lec.id == lectureId) {
-                newCompletedState = !lec.completed
-                lec.copy(completed = newCompletedState)
-            } else {
-                lec
-            }
-        }
-
-        val updatedChapter = chapter.copy(lectures = updatedLectures)
-        val updatedChapters = paper.chapters.toMutableList().apply { set(cIdx, updatedChapter) }
-        val updatedPaper = paper.copy(chapters = updatedChapters)
-        val updatedPapers = sub.papers.toMutableList().apply { set(pIdx, updatedPaper) }
-        val updatedSubject = sub.copy(papers = updatedPapers)
-
-        currentList[sIdx] = updatedSubject
-        _subjects.value = currentList
-        repository.saveSubjects(currentList)
-
-        // Also update active player state if open
-        val playing = _activePlayingLecture.value
-        if (playing != null && playing.subjectId == subjectId && playing.lecture.id == lectureId) {
-            _activePlayingLecture.value = playing.copy(lecture = playing.lecture.copy(completed = newCompletedState))
-        }
-
+    fun toggleCompleted(subjectId: String, lectureId: Int, from: PlayingLectureState? = null) {
+        val updated = editLecture(subjectId, lectureId, from) { it.copy(completed = !it.completed) } ?: return
         showToast(
-            if (newCompletedState) "লেকচার ${StudyUtils.toBengaliDigits(lectureId)} সম্পন্ন হয়েছে! ✓"
+            if (updated.completed) "লেকচার ${StudyUtils.toBengaliDigits(lectureId)} সম্পন্ন হয়েছে! ✓"
             else "লেকচার ${StudyUtils.toBengaliDigits(lectureId)} বাকি চিহ্নিত করা হলো"
         )
     }
@@ -578,7 +464,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun bulkMapVideoLinks(subjectId: String, rawText: String) {
-        val rawLinks = StudyUtils.extractUrls(rawText)
+        val entries = StudyUtils.parseVideoEntries(rawText)
         val currentList = _subjects.value.toMutableList()
         val sIdx = currentList.indexOfFirst { it.id == subjectId }
         if (sIdx == -1) return
@@ -591,23 +477,17 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
 
         val chapter = paper.chapters[cIdx]
         val existingLectures = chapter.lectures
-        val targetCount = rawLinks.size
+        // কম লিঙ্ক দিলেও কোনো লেকচার মোছা হয় না
+        val targetCount = maxOf(existingLectures.size, entries.size)
+        var nextId = existingLectures.maxOfOrNull { it.id } ?: 0
         val newLectures = mutableListOf<Lecture>()
 
         for (i in 1..targetCount) {
-            val existing = existingLectures.firstOrNull { it.id == i }
-            val link = rawLinks[i - 1]
+            val existing = existingLectures.getOrNull(i - 1)
+            // N/A = এই ক্লাসে ভিডিও নেই; লাইন না থাকলে আগের লিঙ্কই থাকে
+            val link = entries.getOrNull(i - 1)?.let { if (it == "N/A") "" else it } ?: existing?.link.orEmpty()
             newLectures.add(
-                Lecture(
-                    id = i,
-                    title = existing?.title ?: "লেকচার ${StudyUtils.toBengaliDigits(i)}",
-                    link = link,
-                    sheetLink = existing?.sheetLink ?: "",
-                    localVideoPath = existing?.localVideoPath ?: "",
-                    completed = existing?.completed ?: false,
-                    isFavorite = existing?.isFavorite ?: false,
-                    lectureTag = existing?.lectureTag ?: ""
-                )
+                (existing ?: Lecture(id = ++nextId, title = "লেকচার ${StudyUtils.toBengaliDigits(i)}")).copy(link = link)
             )
         }
 
@@ -620,7 +500,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         currentList[sIdx] = updatedSub
         _subjects.value = currentList
         repository.saveSubjects(currentList)
-        showToast("ভিডিও লিঙ্কসমূহ সফলভাবে ম্যাপ করা হয়েছে (${StudyUtils.toBengaliDigits(rawLinks.size)}টি লিঙ্ক)")
+        showToast("ভিডিও লিঙ্কসমূহ সফলভাবে ম্যাপ করা হয়েছে (${StudyUtils.toBengaliDigits(entries.count { it != "N/A" })}টি লিঙ্ক)")
 
         // Auto-fetch real YouTube titles in background for this chapter (Requirement 2)
         viewModelScope.launch(Dispatchers.IO) {
@@ -643,23 +523,15 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         val chapter = paper.chapters[cIdx]
         val existingLectures = chapter.lectures
         val count = maxOf(existingLectures.size, sheetEntries.size)
+        var nextId = existingLectures.maxOfOrNull { it.id } ?: 0
         val newLectures = mutableListOf<Lecture>()
 
         for (i in 1..count) {
-            val existing = existingLectures.firstOrNull { it.id == i }
+            val existing = existingLectures.getOrNull(i - 1)
             // If i - 1 < sheetEntries.size => set mapped sheet entry. If user edited/removed items, clear the rest!
             val sheetEntry = if (i - 1 < sheetEntries.size) sheetEntries[i - 1] else ""
             newLectures.add(
-                Lecture(
-                    id = i,
-                    title = existing?.title ?: "লেকচার ${StudyUtils.toBengaliDigits(i)}",
-                    link = existing?.link ?: "",
-                    sheetLink = sheetEntry,
-                    localVideoPath = existing?.localVideoPath ?: "",
-                    completed = existing?.completed ?: false,
-                    isFavorite = existing?.isFavorite ?: false,
-                    lectureTag = existing?.lectureTag ?: ""
-                )
+                (existing ?: Lecture(id = ++nextId, title = "লেকচার ${StudyUtils.toBengaliDigits(i)}")).copy(sheetLink = sheetEntry)
             )
         }
 
@@ -673,6 +545,33 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         _subjects.value = currentList
         repository.saveSubjects(currentList)
         showToast("Lecture Sheet ম্যাপিং সম্পন্ন হয়েছে (${StudyUtils.toBengaliDigits(sheetEntries.size)}টি আইটেম)")
+    }
+
+    /** T:P PDF লিঙ্ক: শুধু বিদ্যমান ক্লাসগুলোতে ক্রমানুসারে বসে */
+    fun bulkMapTpLinks(subjectId: String, rawText: String) {
+        val entries = StudyUtils.parseSheetEntries(rawText)
+        val currentList = _subjects.value.toMutableList()
+        val sIdx = currentList.indexOfFirst { it.id == subjectId }
+        if (sIdx == -1) return
+        val sub = currentList[sIdx]
+        val pIdx = sub.activePaperIndex
+        val paper = sub.papers.getOrNull(pIdx) ?: return
+        val cIdx = sub.activeChapterIndex
+        val chapter = paper.chapters.getOrNull(cIdx) ?: return
+        if (chapter.lectures.isEmpty()) {
+            showToast("আগে ক্লাস যোগ করুন")
+            return
+        }
+        val lectures = chapter.lectures.mapIndexed { i, lec ->
+            lec.copy(tpLink = entries.getOrNull(i)?.takeUnless { it.equals("N/A", true) }.orEmpty())
+        }
+        val chapters = paper.chapters.toMutableList().apply { set(cIdx, chapter.copy(lectures = lectures)) }
+        val papers = sub.papers.toMutableList().apply { set(pIdx, paper.copy(chapters = chapters)) }
+        currentList[sIdx] = sub.copy(papers = papers)
+        _subjects.value = currentList
+        repository.saveSubjects(currentList)
+        val done = lectures.count { it.tpLink.isNotBlank() }
+        showToast("T:P লিঙ্ক ম্যাপিং সম্পন্ন (${StudyUtils.toBengaliDigits(done)}টি ক্লাস)")
     }
 
     fun mapLectureTitles(subjectId: String, rawText: String) {
@@ -701,16 +600,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
             val tag = if (i < tags.size) tags[i] else (existing?.lectureTag ?: "")
             val id = existing?.id ?: (i + 1)
             newLectures.add(
-                Lecture(
-                    id = id,
-                    title = existing?.title ?: "লেকচার ${StudyUtils.toBengaliDigits(i + 1)}",
-                    link = existing?.link ?: "",
-                    sheetLink = existing?.sheetLink ?: "",
-                    localVideoPath = existing?.localVideoPath ?: "",
-                    completed = existing?.completed ?: false,
-                    isFavorite = existing?.isFavorite ?: false,
-                    lectureTag = tag
-                )
+                (existing ?: Lecture(id = id, title = "লেকচার ${StudyUtils.toBengaliDigits(i + 1)}")).copy(lectureTag = tag)
             )
         }
 
@@ -826,43 +716,9 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun updateLectureTitle(subjectId: String, lectureId: Int, newTitle: String) {
+    fun updateLectureTitle(subjectId: String, lectureId: Int, newTitle: String, from: PlayingLectureState? = null) {
         if (newTitle.isBlank()) return
-        val currentList = _subjects.value.toMutableList()
-        val sIdx = currentList.indexOfFirst { it.id == subjectId }
-        if (sIdx == -1) return
-        val sub = currentList[sIdx]
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-
-        val chapter = paper.chapters[cIdx]
-        val updatedLectures = chapter.lectures.map { lec ->
-            if (lec.id == lectureId) {
-                lec.copy(title = newTitle.trim())
-            } else {
-                lec
-            }
-        }
-
-        val updatedChapter = chapter.copy(lectures = updatedLectures)
-        val updatedChapters = paper.chapters.toMutableList().apply { set(cIdx, updatedChapter) }
-        val updatedPaper = paper.copy(chapters = updatedChapters)
-        val updatedPapers = sub.papers.toMutableList().apply { set(pIdx, updatedPaper) }
-        val updatedSub = sub.copy(papers = updatedPapers)
-
-        currentList[sIdx] = updatedSub
-        _subjects.value = currentList
-        repository.saveSubjects(currentList)
-
-        val playing = _activePlayingLecture.value
-        if (playing != null && playing.subjectId == subjectId && playing.lecture.id == lectureId) {
-            _activePlayingLecture.value = playing.copy(
-                lecture = playing.lecture.copy(title = newTitle.trim())
-            )
-        }
+        editLecture(subjectId, lectureId, from) { it.copy(title = newTitle.trim()) } ?: return
         showToast("লেকচার টাইটেল সফলভাবে পরিবর্তিত হয়েছে")
     }
 
@@ -895,58 +751,29 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         showToast("অধ্যায়ের সব লেকচার মুছে ফেলা হয়েছে")
     }
 
-    fun updateLecture(subjectId: String, lectureId: Int, title: String, videoLink: String, sheetLink: String) {
-        val currentList = _subjects.value.toMutableList()
-        val sIdx = currentList.indexOfFirst { it.id == subjectId }
-        if (sIdx == -1) return
-        val sub = currentList[sIdx]
-        val pIdx = sub.activePaperIndex
-        if (pIdx !in sub.papers.indices) return
-        val paper = sub.papers[pIdx]
-        val cIdx = sub.activeChapterIndex
-        if (cIdx !in paper.chapters.indices) return
-
-        val chapter = paper.chapters[cIdx]
-        val updatedLectures = chapter.lectures.map { lec ->
-            if (lec.id == lectureId) {
-                lec.copy(
-                    title = title.ifBlank { lec.title },
-                    link = videoLink.trim(),
-                    sheetLink = sheetLink.trim()
-                )
-            } else {
-                lec
-            }
-        }
-
-        val updatedChapter = chapter.copy(lectures = updatedLectures)
-        val updatedChapters = paper.chapters.toMutableList().apply { set(cIdx, updatedChapter) }
-        val updatedPaper = paper.copy(chapters = updatedChapters)
-        val updatedPapers = sub.papers.toMutableList().apply { set(pIdx, updatedPaper) }
-        val updatedSub = sub.copy(papers = updatedPapers)
-
-        currentList[sIdx] = updatedSub
-        _subjects.value = currentList
-        repository.saveSubjects(currentList)
-
-        val playing = _activePlayingLecture.value
-        if (playing != null && playing.subjectId == subjectId && playing.lecture.id == lectureId) {
-            _activePlayingLecture.value = playing.copy(
-                lecture = playing.lecture.copy(
-                    title = title.ifBlank { playing.lecture.title },
-                    link = videoLink.trim(),
-                    sheetLink = sheetLink.trim()
-                )
-            )
-        }
+    fun updateLecture(
+        subjectId: String,
+        lectureId: Int,
+        title: String,
+        videoLink: String,
+        sheetLink: String,
+        from: PlayingLectureState? = null
+    ) {
+        val updated = editLecture(subjectId, lectureId, from) {
+            it.copy(title = title.ifBlank { it.title }, link = videoLink.trim(), sheetLink = sheetLink.trim())
+        } ?: return
         showToast("লেকচার তথ্য আপডেট করা হয়েছে")
 
         if (videoLink.isNotBlank() && (title.isBlank() || title.startsWith("লেকচার"))) {
+            // পরে অন্য অধ্যায়ে গেলেও টাইটেল যেন এই লেকচারেই বসে
+            val spot = locate(subjectId, lectureId, from) ?: return
+            val sub = _subjects.value[spot.s]
+            val target = PlayingLectureState(subjectId, sub.name, sub.papers[spot.p].chapters[spot.c].name, updated)
             viewModelScope.launch(Dispatchers.IO) {
                 val realTitle = StudyUtils.fetchYouTubeTitleSync(videoLink)
                 if (!realTitle.isNullOrBlank()) {
                     withContext(Dispatchers.Main) {
-                        updateLectureTitle(subjectId, lectureId, realTitle)
+                        updateLectureTitle(subjectId, lectureId, realTitle, target)
                     }
                 }
             }
@@ -1019,11 +846,16 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun exportDataJson(): String {
-        return repository.getExportJson(_subjects.value)
+        return org.json.JSONObject(repository.getExportJson(_subjects.value))
+            .put("recentNotes", recentStore.notes())
+            .toString(2)
     }
 
     fun importDataJson(json: String): Boolean {
         val imported = repository.importFromJson(json)
+        if (imported != null) runCatching {
+            org.json.JSONObject(json.trim()).optJSONObject("recentNotes")?.let { recentStore.mergeNotes(it) }
+        }
         return if (imported != null) {
             _activePlayingLecture.value = null
             _activeSubjectId.value = null

@@ -80,7 +80,7 @@ fun SettingsDialog(
     currentTheme: ThemeMode,
     onThemeSelected: (ThemeMode) -> Unit,
     onPlayFavorite: (FavoriteItem) -> Unit,
-    onRemoveFavorite: (subjectId: String, lectureId: Int) -> Unit,
+    onRemoveFavorite: (FavoriteItem) -> Unit,
     onDismiss: () -> Unit,
     onOpenBackup: () -> Unit = {},
     onExportJson: () -> String = { "" },
@@ -328,7 +328,7 @@ fun SettingsDialog(
 
                                             IconButton(
                                                 onClick = {
-                                                    onRemoveFavorite(fav.subjectId, fav.lecture.id)
+                                                    onRemoveFavorite(fav)
                                                 },
                                                 modifier = Modifier.size(32.dp)
                                             ) {

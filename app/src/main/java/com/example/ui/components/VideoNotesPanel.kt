@@ -93,15 +93,15 @@ fun VideoNotesPanel(
     var confirmClear by remember { mutableStateOf(false) }
     val getSeconds by rememberUpdatedState(currentSeconds)
     val seekCb by rememberUpdatedState(onSeek)
-    val changedCb by rememberUpdatedState(onNoteChanged)
+    // এই WebView-এর লেখা সবসময় এই লেকচারেই যাবে (পরের ক্লাসে গেলেও)
+    val changedCb = remember(lectureKey) { onNoteChanged }
 
     DisposableEffect(lectureKey) {
         onDispose {
             webView?.let {
                 try {
-                    it.evaluateJavascript("if(window.flushNow) flushNow();", null)
-                    it.stopLoading()
-                    it.destroy()
+                    // শেষ লেখাটুকু সেভ হওয়ার পরে WebView বন্ধ
+                    it.evaluateJavascript("if(window.flushNow) flushNow();") { _ -> it.destroy() }
                 } catch (_: Throwable) {
                 }
             }
@@ -362,11 +362,13 @@ private val NOTE_EDITOR_TEMPLATE = """
   window.clearAll = function() { ed.innerHTML = ''; pushNow(); };
 
   function pushNow() {
+    timer = null;
     var html = (ed.innerHTML === '<br>') ? '' : ed.innerHTML;
     try { NoteBridge.onChanged(locked ? (MARK + html) : html); } catch (e) {}
   }
   function scheduleSave() { clearTimeout(timer); timer = setTimeout(pushNow, 300); }
-  window.flushNow = function() { clearTimeout(timer); pushNow(); };
+  // শুধু না-সেভ লেখা থাকলে (নাহলে restore করা নোট পুরোনো লেখায় ঢেকে যেত)
+  window.flushNow = function() { if (timer) { clearTimeout(timer); pushNow(); } };
 
   ed.addEventListener('input', function() {
     if (ed.innerHTML === '<br>') ed.innerHTML = '';

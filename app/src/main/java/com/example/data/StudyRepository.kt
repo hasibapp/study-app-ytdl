@@ -45,7 +45,7 @@ class StudyRepository(context: Context) {
     /** আগে অটো-যোগ হওয়া ফাঁকা "লেকচার ১/২" (কোনো লিংক/নোট/সম্পন্ন চিহ্ন ছাড়া) */
     private fun isBlankPlaceholder(lec: Lecture): Boolean =
         lec.link.isBlank() && lec.sheetLink.isBlank() && lec.localVideoPath.isBlank() &&
-                lec.videoNote.isBlank() && lec.lectureTag.isBlank() && !lec.completed && !lec.isFavorite &&
+                lec.videoNote.isBlank() && lec.tpLink.isBlank() && lec.lectureTag.isBlank() && !lec.completed && !lec.isFavorite &&
                 PLACEHOLDER_TITLE.matches(lec.title.trim())
 
     private fun stripPlaceholders(subjects: List<Subject>): List<Subject> =
@@ -90,7 +90,7 @@ class StudyRepository(context: Context) {
                 val papersCopy = subCopy.papers.mapIndexed { pIdx, paper ->
                     if (pIdx == 1 || paper.paperName.contains("দ্বিতীয়") || paper.paperName.contains("2nd")) {
                         val hasLinearProgramming = paper.chapters.any { it.name.contains("যোগাশ্রয়ী") || it.name.contains("রৈখিক") }
-                        if (!hasLinearProgramming) {
+                        if (!hasLinearProgramming && paper.chapters.all { it.lectures.isEmpty() }) {
                             needsSave = true
                             defaultHM2ndPaper
                         } else {
@@ -383,6 +383,7 @@ class StudyRepository(context: Context) {
                                         put("isFavorite", lec.isFavorite)
                                         put("lectureTag", lec.lectureTag)
                                         put("videoNote", lec.videoNote)
+                                        put("tpLink", lec.tpLink)
                                     }
                                     lecArr.put(lecObj)
                                 }
@@ -443,7 +444,8 @@ class StudyRepository(context: Context) {
                                             completed = lecObj.optBoolean("completed", false),
                                             isFavorite = lecObj.optBoolean("isFavorite", false),
                                             lectureTag = lecObj.optString("lectureTag", ""),
-                                            videoNote = lecObj.optString("videoNote", "")
+                                            videoNote = lecObj.optString("videoNote", ""),
+                                            tpLink = lecObj.optString("tpLink", "")
                                         )
                                     )
                                 }

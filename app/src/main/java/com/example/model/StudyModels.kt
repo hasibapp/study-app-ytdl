@@ -10,7 +10,9 @@ data class Lecture(
     val isFavorite: Boolean = false,
     val lectureTag: String = "",
     /** ভিডিও দেখার সময় লেখা নোট (HTML) — টাইমলাইন + টপিক সহ; backup JSON এও যায় */
-    val videoNote: String = ""
+    val videoNote: String = "",
+    /** স্মার্ট লিঙ্ক ম্যাপিং T:P-এর PDF লিঙ্ক */
+    val tpLink: String = ""
 )
 
 data class Chapter(
@@ -124,6 +126,15 @@ object StudyUtils {
         return urlRegex.findAll(formatted).map { it.value.trim() }.toList()
     }
 
+    /** ক্রম অনুযায়ী ভিডিও লিঙ্ক ও N/A (ক্লাসে ভিডিও নেই) */
+    fun parseVideoEntries(text: String): List<String> {
+        val cleaned = text.replace(Regex("(?im)(^|\\s)[0-9০-৯]{1,3}[ \t]*#[ \t]*(?=https?://|N/A)"), "$1")
+            .replace(Regex("(?<!^)(?<!\n)(https?://)"), "\n$1")
+        return Regex("https?://\\S+|(?<![A-Za-z0-9])[Nn]/[Aa](?![A-Za-z0-9])").findAll(cleaned)
+            .map { if (it.value.equals("N/A", true)) "N/A" else it.value }
+            .toList()
+    }
+
     fun fetchYouTubeTitleSync(urlOrVideoId: String): String? {
         val videoId = extractYouTubeVideoId(urlOrVideoId) ?: return null
         return try {
@@ -149,7 +160,9 @@ object StudyUtils {
     fun formatSheetMappingText(text: String): String {
         if (text.isBlank()) return ""
         // Separate concatenated https:// and N/A tokens onto newlines
-        var s = text.replace(Regex("(?i)(?<!^)(?<!\n)(https?://)"), "\n$1")
+        // "01#https://..." আকারের ক্রম নম্বর বাদ (নাহলে "01#" আলাদা আইটেম হয়ে যেত)
+        var s = text.replace(Regex("(?im)(^|\\s)[0-9০-৯]{1,3}[ \t]*#[ \t]*(?=https?://|N/A)"), "$1")
+        s = s.replace(Regex("(?i)(?<!^)(?<!\n)(https?://)"), "\n$1")
         s = s.replace(Regex("(?i)(?<!^)(?<!\n)(N/A)"), "\n$1")
         s = s.replace(Regex("(?i)(N/A)(https?://)"), "$1\n$2")
         return s.lines()

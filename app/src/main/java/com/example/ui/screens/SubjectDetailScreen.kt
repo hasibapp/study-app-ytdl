@@ -101,6 +101,7 @@ fun SubjectDetailScreen(
     onVerifyAdminPassword: (String) -> Boolean,
     onBulkMapVideoLinks: (subjectId: String, rawText: String) -> Unit,
     onBulkMapSheetLinks: (subjectId: String, rawText: String) -> Unit,
+    onBulkMapTpLinks: (subjectId: String, rawText: String) -> Unit = { _, _ -> },
     onMapLectureTitles: (subjectId: String, rawText: String) -> Unit,
     onUpdateLectureTitle: (subjectId: String, lectureId: Int, newTitle: String) -> Unit,
     onAddNewChapter: (subjectId: String, name: String) -> Unit,
@@ -119,6 +120,7 @@ fun SubjectDetailScreen(
     var pendingAdminAction by remember { mutableStateOf<String?>(null) }
     var showVideoMappingDialog by remember { mutableStateOf(false) }
     var showSheetMappingDialog by remember { mutableStateOf(false) }
+    var showTpMappingDialog by remember { mutableStateOf(false) }
     var showTitleMappingDialog by remember { mutableStateOf(false) }
     var showAddChapterDialog by remember { mutableStateOf(false) }
     var showRenameChapterDialog by remember { mutableStateOf(false) }
@@ -373,6 +375,27 @@ fun SubjectDetailScreen(
                     Icon(imageVector = Icons.Default.Description, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
                     Spacer(modifier = Modifier.width(4.dp))
                     Text("স্মার্ট লিঙ্ক ম্যাপিং Lecture Sheet", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    if (!isAdminUnlocked) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(imageVector = Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(11.dp), tint = Color.White.copy(alpha = 0.8f))
+                    }
+                }
+
+                // [স্মার্ট লিঙ্ক ম্যাপিং T:P]
+                Button(
+                    onClick = {
+                        executeProtectedAction("স্মার্ট লিঙ্ক ম্যাপিং T:P") {
+                            showTpMappingDialog = true
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0F766E)),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.testTag("btn_smart_mapping_tp")
+                ) {
+                    Icon(imageVector = Icons.Default.Link, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("স্মার্ট লিঙ্ক ম্যাপিং T:P", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = Color.White)
                     if (!isAdminUnlocked) {
                         Spacer(modifier = Modifier.width(4.dp))
                         Icon(imageVector = Icons.Default.Lock, contentDescription = null, modifier = Modifier.size(11.dp), tint = Color.White.copy(alpha = 0.8f))
@@ -778,6 +801,7 @@ fun SubjectDetailScreen(
                 when (action) {
                     "স্মার্ট লিঙ্ক ম্যাপিং (অধ্যায়)" -> showVideoMappingDialog = true
                     "স্মার্ট লিঙ্ক ম্যাপিং Lecture Sheet" -> showSheetMappingDialog = true
+                    "স্মার্ট লিঙ্ক ম্যাপিং T:P" -> showTpMappingDialog = true
                     "টাইটেল ম্যাপিং" -> showTitleMappingDialog = true
                     "+নতুন অধ্যায়" -> showAddChapterDialog = true
                     "নাম পরিবর্তন" -> showRenameChapterDialog = true
@@ -790,13 +814,12 @@ fun SubjectDetailScreen(
 
     // Video Mapping Dialog
     if (showVideoMappingDialog && activeChapter != null) {
-        val currentLinksText = activeChapter.lectures
-            .filter { it.link.isNotBlank() }
-            .mapIndexed { idx, it ->
-                val num = String.format("%02d", idx + 1)
-                "$num#${it.link}"
-            }
-            .joinToString("\n")
+        // লিঙ্কহীন ক্লাসও N/A হিসেবে থাকে, তাই পরের লিঙ্কগুলো উপরে সরে না
+        val currentLinksText = if (activeChapter.lectures.any { it.link.isNotBlank() }) {
+            activeChapter.lectures.mapIndexed { idx, it ->
+                "${String.format("%02d", idx + 1)}#${it.link.ifBlank { "N/A" }}"
+            }.joinToString("\n")
+        } else ""
 
         SmartMappingDialog(
             type = MappingType.VIDEO_LINKS,
@@ -833,6 +856,27 @@ fun SubjectDetailScreen(
             onSave = { rawText ->
                 onBulkMapSheetLinks(subject.id, rawText)
                 showSheetMappingDialog = false
+            }
+        )
+    }
+
+    // T:P Mapping Dialog
+    if (showTpMappingDialog && activeChapter != null) {
+        val currentTpText = if (activeChapter.lectures.any { it.tpLink.isNotBlank() }) {
+            activeChapter.lectures.mapIndexed { idx, it ->
+                "${String.format("%02d", idx + 1)}#${it.tpLink.ifBlank { "N/A" }}"
+            }.joinToString("\n")
+        } else ""
+        SmartMappingDialog(
+            type = MappingType.TP_LINKS,
+            subjectName = subject.name,
+            chapterName = activeChapter.name,
+            initialText = currentTpText,
+            lectureCount = activeChapter.lectures.size,
+            onDismiss = { showTpMappingDialog = false },
+            onSave = { rawText ->
+                onBulkMapTpLinks(subject.id, rawText)
+                showTpMappingDialog = false
             }
         )
     }

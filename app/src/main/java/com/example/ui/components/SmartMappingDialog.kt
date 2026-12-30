@@ -55,7 +55,8 @@ import com.example.ui.theme.EmeraldBrand
 enum class MappingType {
     VIDEO_LINKS,
     LECTURE_SHEETS,
-    TITLES
+    TITLES,
+    TP_LINKS
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,6 +66,8 @@ fun SmartMappingDialog(
     subjectName: String,
     chapterName: String,
     initialText: String,
+    /** এই পেজের মোট ক্লাস (same all-এর জন্য) */
+    lectureCount: Int = 0,
     onDismiss: () -> Unit,
     onSave: (rawText: String) -> Unit
 ) {
@@ -77,12 +80,12 @@ fun SmartMappingDialog(
                 val lines = rawInput.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 "মোট টাইটেল: ${StudyUtils.toBengaliDigits(lines.size)}টি"
             }
-            MappingType.LECTURE_SHEETS -> {
+            MappingType.LECTURE_SHEETS, MappingType.TP_LINKS -> {
                 val detected = StudyUtils.parseSheetEntries(rawInput).size
                 "সনাক্তকৃত শিট/স্ট্যাটাস: ${StudyUtils.toBengaliDigits(detected)}টি"
             }
             MappingType.VIDEO_LINKS -> {
-                val detected = StudyUtils.extractUrls(rawInput).size
+                val detected = StudyUtils.parseVideoEntries(rawInput).count { it != "N/A" }
                 "সনাক্তকৃত লিঙ্ক: ${StudyUtils.toBengaliDigits(detected)}টি"
             }
         }
@@ -92,30 +95,35 @@ fun SmartMappingDialog(
         MappingType.VIDEO_LINKS -> "স্মার্ট লিঙ্ক ম্যাপিং (অধ্যায়)"
         MappingType.LECTURE_SHEETS -> "স্মার্ট লিঙ্ক ম্যাপিং Lecture Sheet"
         MappingType.TITLES -> "টাইটেল ম্যাপিং (Lecture Tag)"
+        MappingType.TP_LINKS -> "স্মার্ট লিঙ্ক ম্যাপিং T:P"
     }
 
     val hintText = when (type) {
         MappingType.VIDEO_LINKS -> "প্রতিটি লাইনে বা টেক্সটের সাথে YouTube/Class Video লিঙ্ক পেস্ট করুন। অ্যাপ স্বয়ংক্রিয়ভাবে সঠিক লিঙ্কগুলো সনাক্ত করে লেকচার ১, ২, ৩... এ যুক্ত করবে এবং আসল YouTube টাইটেল আনবে।"
         MappingType.LECTURE_SHEETS -> "প্রতিটি লাইনে লেকচার শিট, ক্লাস নোট বা Google Drive PDF লিঙ্ক পেস্ট করুন। যে ক্লাসে শিট নেই সেখানে N/A লিখুন (যেমন: লিঙ্ক অথবা N/A)। অ্যাপ ক্রমানুসারে নীল Sheet ও লাল N/A সেট করবে।"
         MappingType.TITLES -> "প্রতিটি লাইনে লেকচারের ইংরেজি সাব-টাইটেল বা ট্যাগ লিখুন (যেমন: Lecture:01, Lecture:02, Lecture:02.2, Lecture:03...)। অ্যাপ ক্রমানুসারে মূল টাইটেলের নিচে এগুলো সেট করবে।"
+        MappingType.TP_LINKS -> "প্রতিটি লাইনে T:P-এর Google Drive PDF লিঙ্ক পেস্ট করুন (না থাকলে N/A)। সব ক্লাসে একই PDF হলে একটি লিঙ্ক দিয়ে same all চাপুন, তারপর সেভ করুন।"
     }
 
     val placeholderText = when (type) {
         MappingType.VIDEO_LINKS -> "https://youtu.be/example1\nhttps://youtu.be/example2"
         MappingType.LECTURE_SHEETS -> "https://drive.google.com/file/d/example1\nhttps://drive.google.com/file/d/example2\nN/A\nhttps://drive.google.com/file/d/example3"
         MappingType.TITLES -> "Lecture:01\nLecture:02\nLecture:02.2\nLecture:03\nLecture:04\nLecture:04.2"
+        MappingType.TP_LINKS -> "https://drive.google.com/file/d/example"
     }
 
     val themeColor = when (type) {
         MappingType.VIDEO_LINKS -> BlueBrand
         MappingType.LECTURE_SHEETS -> EmeraldBrand
         MappingType.TITLES -> Color(0xFF8B5CF6) // Purple / Violet
+        MappingType.TP_LINKS -> Color(0xFF0F766E)
     }
 
     val iconVector = when (type) {
         MappingType.VIDEO_LINKS -> Icons.Default.Link
         MappingType.LECTURE_SHEETS -> Icons.Default.Description
         MappingType.TITLES -> Icons.Default.EditNote
+        MappingType.TP_LINKS -> Icons.Default.Link
     }
 
     Dialog(onDismissRequest = onDismiss) {
@@ -256,16 +264,17 @@ fun SmartMappingDialog(
                         // "link set" button (Requirement 4)
                         OutlinedButton(
                             onClick = {
-                                if (type == MappingType.LECTURE_SHEETS) {
+                                if (type == MappingType.LECTURE_SHEETS || type == MappingType.TP_LINKS) {
                                     rawInput = StudyUtils.formatSheetMappingText(rawInput)
                                 } else {
+                                    val entries = StudyUtils.parseVideoEntries(rawInput)
                                     val formatted = rawInput
                                         .replace(Regex("(?<!^)(?<!\n)(https?://)"), "\n$1")
                                         .lines()
                                         .map { it.trim() }
                                         .filter { it.isNotEmpty() }
                                         .joinToString("\n")
-                                    rawInput = formatted
+                                    rawInput = if (entries.isEmpty()) formatted else entries.joinToString("\n")
                                 }
                             },
                             shape = RoundedCornerShape(10.dp),
@@ -278,6 +287,30 @@ fun SmartMappingDialog(
                             )
                             Spacer(modifier = Modifier.width(4.dp))
                             Text("link set", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+
+                    if (type == MappingType.TP_LINKS) {
+                        OutlinedButton(
+                            onClick = {
+                                val links = StudyUtils.parseSheetEntries(rawInput)
+                                    .filter { it.startsWith("http", true) }.distinct()
+                                val message = when {
+                                    lectureCount == 0 -> "এই পেজে কোনো ক্লাস নেই"
+                                    links.size != 1 -> "same all-এর জন্য শুধু ১টি লিঙ্ক দিন"
+                                    else -> {
+                                        rawInput = (1..lectureCount).joinToString("\n") {
+                                            "${String.format("%02d", it)}#${links[0]}"
+                                        }
+                                        "${StudyUtils.toBengaliDigits(lectureCount)}টি ক্লাসে লিঙ্ক বসেছে, এখন সেভ করুন"
+                                    }
+                                }
+                                Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.testTag("btn_same_all")
+                        ) {
+                            Text("same all", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                         }
                     }
 

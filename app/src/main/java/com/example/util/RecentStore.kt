@@ -42,4 +42,18 @@ class RecentStore(context: Context) {
     fun remove(url: String): List<RecentVideo> = save(load().filter { it.url != url })
 
     fun clear(): List<RecentVideo> = save(emptyList())
+
+    /** শেয়ার করা ভিডিওর নোট (লিঙ্ক → HTML); Recent তালিকা মুছলেও থাকে */
+    fun notes(): JSONObject =
+        runCatching { JSONObject(prefs.getString("notes", null) ?: "{}") }.getOrDefault(JSONObject())
+
+    fun note(url: String): String = notes().optString(url, "")
+
+    fun saveNote(url: String, html: String) {
+        prefs.edit().putString("notes", notes().put(url, html).toString()).apply()
+    }
+
+    fun mergeNotes(incoming: JSONObject) {
+        for (url in incoming.keys()) saveNote(url, incoming.optString(url))
+    }
 }

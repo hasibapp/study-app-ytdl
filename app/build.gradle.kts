@@ -17,8 +17,8 @@ android {
     applicationId = "com.studytracker.hasib"
     minSdk = 24
     targetSdk = 36
-    versionCode = 14
-    versionName = "2.4.0"
+    versionCode = 15
+    versionName = "2.5.0"
 
     // yt-dlp ইঞ্জিনের native ফাইল শুধু arm64 ফোনের জন্য (APK ছোট রাখতে)।
     // ফোন 32-bit হলে এখানে "armeabi-v7a" যোগ করুন (সাইজ দ্বিগুণ হবে)।

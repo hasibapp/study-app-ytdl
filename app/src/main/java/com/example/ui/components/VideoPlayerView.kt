@@ -28,6 +28,12 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.navigationBars
@@ -209,6 +215,8 @@ fun VideoPlayerView(
 
     // In-app PDF State (Screenshot_20261025-120102.jpg)
     var isPdfSplitViewOpen by remember { mutableStateOf(false) }
+    // পাশের প্যানেলে ক্লাস স্লাইডের বদলে T:P PDF
+    var showTpPanel by remember { mutableStateOf(false) }
 
     // Persistent playback timestamp tracking so fullscreen transition NEVER resets timeline
     // শুরুর মান = সর্বশেষ দেখা সেকেন্ড (Resume): ভিডিও কেটে দিয়ে আবার খুললেও এখান থেকেই চলে।
@@ -310,6 +318,18 @@ fun VideoPlayerView(
             isPdfSplitViewOpen = true
         }
     }
+    val openTpPanel: () -> Unit = {
+        if (lecture.tpLink.isBlank()) {
+            Toast.makeText(context, "এই ক্লাসে T:P PDF লিঙ্ক যোগ করা হয়নি", Toast.LENGTH_SHORT).show()
+        } else {
+            AiPanel.open = false
+            showCalcPanel = false
+            showNotesPanel = false
+            showTpPanel = true
+            isPdfSplitViewOpen = true
+        }
+    }
+    LaunchedEffect(isPdfSplitViewOpen) { if (!isPdfSplitViewOpen) showTpPanel = false }
     val openPanelBySwipe: () -> Unit = { if (!isPdfSplitViewOpen) toggleNotes() }
 
     val activity = context as? Activity
@@ -580,9 +600,9 @@ fun VideoPlayerView(
 
                 Spacer(modifier = Modifier.height(4.dp))
 
-                // Main Title "CLASS"
+                // শিরোনাম: "Class 03"
                 Text(
-                    text = "CLASS",
+                    text = if (state.subjectId == "__recent__") "CLASS" else "Class ${classNumber(lecture)}",
                     color = MaterialTheme.colorScheme.onBackground,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -728,6 +748,7 @@ fun VideoPlayerView(
                             onMiniDragEnd = onMiniDragEnd,
                             onTimeUpdate = { currentPlaybackSeconds = it },
                             onWebViewReady = { webViewRef = it },
+                            onOpenTpPdf = openTpPanel,
                             onCustomView = { view, cb ->
                                 customFullscreenView = view
                                 customViewCallback = cb
@@ -804,6 +825,8 @@ fun VideoPlayerView(
                         showCalc = showCalcPanel,
                         onShowCalc = { if (it) openCalc() else showCalcPanel = false },
                         calcWebView = calcWebView,
+                        showTp = showTpPanel,
+                        showAiIcon = false,
                         modifier = Modifier
                             .weight(0.38f)
                             .fillMaxHeight()
@@ -829,9 +852,10 @@ fun VideoPlayerView(
                         onClick = {
                             if (lecture.sheetLink.isBlank()) {
                                 showSheetDialog = true
-                            } else if (isPdfSplitViewOpen && !showNotesPanel) {
+                            } else if (isPdfSplitViewOpen && !showNotesPanel && !showTpPanel) {
                                 isPdfSplitViewOpen = false
                             } else {
+                                showTpPanel = false
                                 showNotesPanel = false
                                 isPdfSplitViewOpen = true
                             }
@@ -858,7 +882,7 @@ fun VideoPlayerView(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (isPdfSplitViewOpen && !showNotesPanel) "Hide Pdf" else "Open Pdf",
+                            text = if (isPdfSplitViewOpen && !showNotesPanel && !showTpPanel) "Hide Pdf" else "Open Pdf",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
@@ -1082,6 +1106,7 @@ fun VideoPlayerView(
                         showCalc = showCalcPanel,
                         onShowCalc = { if (it) openCalc() else showCalcPanel = false },
                         calcWebView = calcWebView,
+                        showTp = showTpPanel,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(480.dp)
@@ -1396,6 +1421,7 @@ fun VideoPlayerView(
  * With zoom - +, download icon for offline viewing without net, and smooth drag scrolling!
  */
 @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun InAppPdfSlidesViewer(
     subjectId: String,
@@ -1408,7 +1434,10 @@ fun InAppPdfSlidesViewer(
     /** ক্যালকুলেটর আইকন (হেডারের ডানে) */
     onOpenCalc: (() -> Unit)? = null,
     /** সর্বশেষ দেখা পৃষ্ঠা মনে রাখার কী */
-    resumeKey: String = ""
+    resumeKey: String = "",
+    showAiIcon: Boolean = true,
+    isTp: Boolean = false,
+    exportName: String = "class_slide.pdf"
 ) {
     val context = LocalContext.current
     val savedPdfPos = remember(resumeKey) {
@@ -1431,12 +1460,29 @@ fun InAppPdfSlidesViewer(
     var isDownloadingPdf by remember { mutableStateOf(false) }
     var downloadProgressText by remember { mutableStateOf("") }
     var showOfflineInfoDialog by remember { mutableStateOf(false) }
+    var showFullscreen by remember { mutableStateOf(false) }
+    var showDraw by remember { mutableStateOf(false) }
+    var pdfVersion by remember { mutableIntStateOf(0) } // আঁকা সেভ হলে ভিউয়ার রিলোড
 
     var isPdfOffline by remember(subjectId, lectureId) {
         mutableStateOf(PdfDownloader.isPdfDownloaded(context, subjectId, lectureId))
     }
     val offlinePdfFile = remember(subjectId, lectureId, isPdfOffline) {
         PdfDownloader.getPdfFileForLecture(context, subjectId, lectureId)
+    }
+
+    // [save to File]: ব্যবহারকারীর বাছাই করা ফোল্ডারে PDF কপি
+    val saveToFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { uri ->
+        if (uri != null) coroutineScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openOutputStream(uri, "w")!!.use { out ->
+                        offlinePdfFile.inputStream().use { it.copyTo(out) }
+                    }
+                }.isSuccess
+            }
+            Toast.makeText(context, if (ok) "PDF ডিভাইসে সেভ হয়েছে ✓" else "সেভ করা যায়নি", Toast.LENGTH_SHORT).show()
+        }
     }
 
     Column(
@@ -1447,12 +1493,11 @@ fun InAppPdfSlidesViewer(
             .padding(10.dp)
     ) {
         // PDF Controls Top Bar (Screenshot_20261025-120102.jpg: [PDF SLIDES] [-] [+] [Download] [Open in Browser] [X])
-        Row(
+        FlowRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(bottom = 6.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
@@ -1461,7 +1506,7 @@ fun InAppPdfSlidesViewer(
                     modifier = Modifier.padding(end = 6.dp)
                 ) {
                     Text(
-                        text = if (isPdfOffline) "PDF OFFLINE ✓" else "PDF SLIDES",
+                        text = (if (isTp) "T:P " else "PDF ") + if (isPdfOffline) "OFFLINE ✓" else if (isTp) "PDF" else "SLIDES",
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         color = if (isPdfOffline) EmeraldBrand else Color(0xFF38BDF8),
@@ -1564,6 +1609,16 @@ fun InAppPdfSlidesViewer(
                         )
                     }
                 }
+
+                // পেন: ডাউনলোড করা T:P PDF-এ আঁকা
+                if (isTp && isPdfOffline && !isDownloadingPdf) {
+                    IconButton(onClick = { showDraw = true }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Default.Edit, "Draw", tint = Color(0xFFFBBF24), modifier = Modifier.size(17.dp))
+                    }
+                }
+                IconButton(onClick = { showFullscreen = true }, modifier = Modifier.size(28.dp)) {
+                    Icon(Icons.Default.Fullscreen, "Full screen", tint = Color.White, modifier = Modifier.size(19.dp))
+                }
             }
 
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1580,7 +1635,7 @@ fun InAppPdfSlidesViewer(
                     )
                 }
 
-                IconButton(onClick = { AiPanel.open = true }, modifier = Modifier.size(28.dp)) {
+                if (showAiIcon) IconButton(onClick = { AiPanel.open = true }, modifier = Modifier.size(28.dp)) {
                     Icon(androidx.compose.ui.res.painterResource(com.example.R.drawable.ic_ai), "AI", tint = Color(0xFF3B9CFF), modifier = Modifier.size(20.dp))
                 }
 
@@ -1662,7 +1717,7 @@ fun InAppPdfSlidesViewer(
                 .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            if (isPdfOffline && offlinePdfFile.exists()) {
+            if (isPdfOffline && offlinePdfFile.exists()) key(pdfVersion) {
                 // NATIVE OFFLINE PDF RENDERER (Zero internet needed)
                 NativePdfRendererView(
                     pdfFile = offlinePdfFile,
@@ -1772,6 +1827,21 @@ fun InAppPdfSlidesViewer(
         }
     }
 
+    if (showFullscreen) {
+        FullscreenPdfDialog(
+            offlineFile = offlinePdfFile.takeIf { isPdfOffline && it.exists() },
+            previewUrl = previewUrl,
+            onClose = { showFullscreen = false }
+        )
+    }
+    if (showDraw) {
+        PdfDrawDialog(
+            file = offlinePdfFile,
+            onSaved = { pdfVersion++; showDraw = false },
+            onClose = { showDraw = false }
+        )
+    }
+
     // Offline PDF Info / Re-download Dialog
     if (showOfflineInfoDialog) {
         AlertDialog(
@@ -1815,6 +1885,12 @@ fun InAppPdfSlidesViewer(
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldBrand)
                 ) {
                     Text("আবার ডাউনলোড", color = Color.White)
+                }
+                OutlinedButton(onClick = {
+                    showOfflineInfoDialog = false
+                    saveToFile.launch(exportName.replace(Regex("[\\\\/:*?\"<>|]"), "_"))
+                }) {
+                    Text("save to File")
                 }
             },
             dismissButton = {
@@ -1871,8 +1947,11 @@ private fun PlayerSidePanel(
     showCalc: Boolean,
     onShowCalc: (Boolean) -> Unit,
     calcWebView: WebView?,
+    showTp: Boolean = false,
+    showAiIcon: Boolean = true,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val lecture = state.lecture
     if (AiPanel.open) {
         AiBrowser(modifier, onClose = { AiPanel.open = false })
@@ -1885,7 +1964,9 @@ private fun PlayerSidePanel(
         )
     } else if (showNotes) {
         VideoNotesPanel(
-            lectureKey = "${state.subjectId}|${state.chapterName}|${lecture.id}",
+            // শেয়ার করা সব ভিডিওর id একই, তাই সেখানে লিঙ্কও লাগে
+            lectureKey = "${state.subjectId}|${state.chapterName}|${lecture.id}" +
+                if (state.subjectId == "__recent__") "|${lecture.link}" else "",
             initialHtml = lecture.videoNote,
             currentSeconds = currentSeconds,
             onSeek = onSeek,
@@ -1896,16 +1977,32 @@ private fun PlayerSidePanel(
             onOpenCalc = { onShowCalc(true) }
         )
     } else {
-        InAppPdfSlidesViewer(
-            subjectId = state.subjectId,
-            lectureId = lecture.id,
-            sheetUrl = lecture.sheetLink,
-            onOpenInBrowser = onOpenInBrowser,
-            onClosePdf = onClose,
-            modifier = modifier,
-            onOpenNotes = { onShowNotes(true) },
-            onOpenCalc = { onShowCalc(true) },
-            resumeKey = "${state.subjectId}|${state.chapterName}|${lecture.id}"
-        )
+        val tp = showTp && lecture.tpLink.isNotBlank()
+        val url = if (tp) lecture.tpLink else lecture.sheetLink
+        // ফাইল চেনা হয় লিঙ্ক দিয়ে: লেকচার নম্বর প্রতি অধ্যায়ে আবার ১ থেকে শুরু হয় বলে নম্বর দিয়ে চেনা যায় না
+        val fileSubject = if (tp) "tp" else "sheet"
+        val fileId = if (tp) lecture.tpLink.hashCode()
+        else PdfDownloader.resolveDirectDownloadUrl(lecture.sheetLink).hashCode()
+        key(fileSubject, fileId, url) {
+            InAppPdfSlidesViewer(
+                subjectId = fileSubject,
+                lectureId = fileId,
+                sheetUrl = url,
+                onOpenInBrowser = { if (tp) openUrlInBrowser(context, url) else onOpenInBrowser() },
+                onClosePdf = onClose,
+                modifier = modifier,
+                onOpenNotes = { onShowNotes(true) },
+                onOpenCalc = { onShowCalc(true) },
+                resumeKey = (if (tp) "tp|" else "") + "${state.subjectId}|${state.chapterName}|${lecture.id}",
+                showAiIcon = showAiIcon,
+                isTp = tp,
+                exportName = "${state.subjectName}_${if (tp) "TP" else "Class"}_${classNumber(lecture)}.pdf"
+            )
+        }
     }
 }
+
+/** "Lecture:02.2" ট্যাগ থেকে "02.2"; ট্যাগ না থাকলে ক্রম নম্বর */
+private fun classNumber(lecture: Lecture): String =
+    Regex("""[0-9০-৯]+(\.[0-9০-৯]+)?""").find(lecture.lectureTag)?.value
+        ?: String.format(java.util.Locale.US, "%02d", lecture.id)

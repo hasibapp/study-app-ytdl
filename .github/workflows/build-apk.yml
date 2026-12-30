@@ -10,7 +10,8 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION: "2.4.0"
+  APP_VERSION: "2.5.0"
+  PREV_TAG: "v2.4.0"
   EXPECTED_SHA1: "3f166f5c8b8ab49b7118156ee694c1df7a7a5ce1"
 
 jobs:
@@ -69,11 +70,10 @@ jobs:
             exit 1
           fi
 
-          echo "=== Download previous release APK (v2.3.0) for SHA-1 comparison ==="
-          PREV_TAG="v2.3.0"
-          PREV_ASSET_URL=$(gh api repos/${GITHUB_REPOSITORY}/releases/tags/${PREV_TAG} --jq '.assets[] | select(.name | endswith(".apk")) | .url' | head -n1)
+          echo "=== Download previous release APK (${PREV_TAG}) for SHA-1 comparison ==="
+          PREV_ASSET_URL=$(gh api repos/${GITHUB_REPOSITORY}/releases/tags/${PREV_TAG} --jq '.assets[] | select(.name | endswith(".apk")) | .url' 2>/dev/null | head -n1 || true)
           if [ -z "$PREV_ASSET_URL" ]; then
-            echo "ERROR: Could not find previous release APK asset for ${PREV_TAG}"
+            echo "ERROR: previous release APK (${PREV_TAG}) not found; cannot verify signing SHA-1"
             exit 1
           fi
           curl -sL -H "Authorization: token $GH_TOKEN" -H "Accept: application/octet-stream" -o /tmp/prev.apk "$PREV_ASSET_URL"
@@ -113,19 +113,21 @@ jobs:
           body: |
             ## Study App YTDL v${{ env.APP_VERSION }}
 
-            GitHub Actions দিয়ে স্বয়ংক্রিয়ভাবে বিল্ড ও সিগনেচার-যাচাইকৃত APK (আগের v2.3.0-এর একই keystore দিয়ে signed)।
+            GitHub Actions দিয়ে স্বয়ংক্রিয়ভাবে বিল্ড ও সিগনেচার-যাচাইকৃত APK (আগের ${{ env.PREV_TAG }}-এর একই keystore দিয়ে signed)।
 
             ### APK info
             - APK: `Study_App_YTDL_v${{ env.APP_VERSION }}.apk`
-            - Version: `${{ env.APP_VERSION }}` (versionCode 14)
+            - Version: `${{ env.APP_VERSION }}` (versionCode 15)
             - Package: `com.studytracker.hasib`
-            - Signing SHA-1: `${{ env.EXPECTED_SHA1 }}` (verified against v2.3.0 release APK)
+            - Signing SHA-1: `${{ env.EXPECTED_SHA1 }}` (verified against ${{ env.PREV_TAG }} release APK)
 
-            ### What's new in v2.4.0
-            - **Download প্যানেল:** ভিডিও ডাউনলোড আর আলাদা popup নয় — "ব্রাউজারে শিট দেখুন (আগের মতো)" বাটনের নিচে inline দেখায় এবং পেজের সাথেই স্ক্রল হয় (ফরম্যাট চিপ/বাটন কাটা যাওয়া ঠিক করা হয়েছে)।
-            - **Fullscreen AI আইকন:** YouTube fullscreen প্লেয়ারে উপরে ডানদিকে স্পিকার / CC / সেটিংস আইকনের পাশে আগের AI আইকন যোগ করা হয়েছে — চাপলে পাশে AI প্যানেল খোলে।
-            - **AI Paste + Auto-send:** AI ব্রাউজারের উপরে Paste আইকনে ক্লিক করলে ক্লিপবোর্ডের টেক্সট চ্যাটবক্সে পেস্ট হয়ে সাথেই send হয়ে যায়।
-            - **Back to classes:** প্লেয়ারের "Back to classes" বাটনে এখন মিনি-প্লেয়ার আসে না, প্লেয়ার বন্ধ হয়ে ক্লাস পেজে ফেরে; অন্য সব ক্ষেত্রে (সিস্টেম Back, swipe ইত্যাদি) আগের মতোই মিনি-প্লেয়ার আসে।
+            ### What's new in v${{ env.APP_VERSION }}
+            - **Smart Link Mapping T:P:** প্রতিটি ক্লাসের জন্য T:P PDF লিঙ্ক ম্যাপিং — `same all` দিয়ে একই PDF সব ক্লাসে বসানো যায়, না থাকলে `N/A`।
+            - **T:P PDF প্যানেল ও Fullscreen আইকন:** প্লেয়ারের পাশের প্যানেলে ক্লাস স্লাইডের বদলে T:P PDF খোলার সুবিধা; YouTube fullscreen-এ উপরে ডানদিকে T:P PDF আইকন।
+            - **PDF আঁকা ও সেভ:** ডাউনলোড করা T:P PDF-এ পেন/ইরেজার দিয়ে আঁকা যায় এবং সেভ করা যায়।
+            - **PDF Full screen ও Save to File:** PDF ফুল স্ক্রিনে দেখা (জুম/রোটেট) এবং ফোনের যেকোনো ফোল্ডারে `save to File`।
+            - **Class নম্বর শিরোনাম:** প্লেয়ারের শিরোনামে `CLASS`-এর বদলে `Class 03` ধাঁচে ক্লাস নম্বর দেখায়।
+            - **Bug fixes:** আলাদা অধ্যায়ের লেকচারে ভুল class slide দেখানো ঠিক; ভুল অধ্যায়ে সম্পন্ন/favorite/edit, mapping-এ লেকচার মুছে যাওয়া ও লিঙ্ক সরে যাওয়া ঠিক; ভিডিও নোট backup/restore ও Recent নোট ঠিক করা হয়েছে।
 
             ### Download
             নিচের Assets সেকশন থেকে `Study_App_YTDL_v${{ env.APP_VERSION }}.apk` ডাউনলোড করুন।
