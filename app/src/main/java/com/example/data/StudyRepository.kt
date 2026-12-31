@@ -2,6 +2,7 @@ package com.example.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.BuildConfig
 import com.example.model.Chapter
 import com.example.model.Lecture
 import com.example.model.Paper
@@ -148,12 +149,85 @@ class StudyRepository(context: Context) {
         return updated
     }
 
-    fun saveSubjects(subjects: List<Subject>) {
+    fun saveSubjects(subjects: List<Subject>, pushToCloud: Boolean = true) {
         try {
-            val jsonArray = subjectsToJson(subjects)
-            prefs.edit().putString(keyFor(activeProfileId), jsonArray.toString()).apply()
+            val json = subjectsToJson(subjects).toString()
+            prefs.edit().putString(keyFor(activeProfileId), json).apply()
+            if (pushToCloud && BuildConfig.IS_ADMIN_APP) {
+                FirestoreSyncManager.pushSubjects(activeProfileId, json)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    /** Firestore থেকে আসা remote subjects JSON লোকাল ইউজার প্রগ্রেসের সাথে merge করে সেভ করে */
+    fun applyRemoteSubjects(profileId: String, remoteJson: String): List<Subject>? {
+        return try {
+            val remoteList = parseSubjectsJson(remoteJson)
+            if (remoteList.isEmpty()) return null
+            val localList = loadProfileSubjects(profileId)
+            val merged = mergeRemoteWithLocalProgress(remoteList, localList)
+            prefs.edit().putString(keyFor(profileId), subjectsToJson(merged).toString()).apply()
+            merged
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
+        }
+    }
+
+    private fun mergeRemoteWithLocalProgress(
+        remoteSubjects: List<Subject>,
+        localSubjects: List<Subject>
+    ): List<Subject> {
+        val localById = localSubjects.associateBy { it.id }
+        return remoteSubjects.map { rSub ->
+            val lSub = localById[rSub.id]
+            val mergedPapers = rSub.papers.mapIndexed { pIdx, rPaper ->
+                val lPaper = lSub?.papers?.getOrNull(pIdx)
+                val mergedChapters = rPaper.chapters.map { rCh ->
+                    val lCh = lPaper?.chapters?.firstOrNull { it.name == rCh.name }
+                    val localLecById = lCh?.lectures?.associateBy { it.id } ?: emptyMap()
+                    val mergedLectures = rCh.lectures.map { rLec ->
+                        val lLec = localLecById[rLec.id]
+                        if (lLec != null) {
+                            rLec.copy(
+                                completed = lLec.completed,
+                                isFavorite = lLec.isFavorite,
+                                videoNote = lLec.videoNote,
+                                localVideoPath = lLec.localVideoPath
+                            )
+                        } else {
+                            rLec
+                        }
+                    }
+                    rCh.copy(lectures = mergedLectures)
+                }
+                rPaper.copy(chapters = mergedChapters)
+            }
+            rSub.copy(
+                notes = lSub?.notes ?: rSub.notes,
+                activePaperIndex = lSub?.activePaperIndex ?: rSub.activePaperIndex,
+                activeChapterIndex = lSub?.activeChapterIndex ?: rSub.activeChapterIndex,
+                papers = mergedPapers
+            )
+        }
+    }
+
+    /** Firestore থেকে আসা remote profiles JSON সেভ করে */
+    fun applyRemoteProfiles(remoteJson: String): List<Profile>? {
+        return try {
+            val arr = JSONArray(remoteJson)
+            val list = (0 until arr.length()).map { i ->
+                val o = arr.getJSONObject(i)
+                Profile(o.getString("id"), o.getString("name"))
+            }.toMutableList()
+            if (list.none { it.id == MAIN_PROFILE_ID }) list.add(0, Profile(MAIN_PROFILE_ID, "Main"))
+            prefs.edit().putString(KEY_PROFILES, profilesToJson(list).toString()).apply()
+            list
+        } catch (e: Exception) {
+            e.printStackTrace()
+            null
         }
     }
 
@@ -265,8 +339,12 @@ class StudyRepository(context: Context) {
         }
     }
 
-    private fun saveProfiles(list: List<Profile>) {
-        prefs.edit().putString(KEY_PROFILES, profilesToJson(list).toString()).apply()
+    private fun saveProfiles(list: List<Profile>, pushToCloud: Boolean = true) {
+        val json = profilesToJson(list).toString()
+        prefs.edit().putString(KEY_PROFILES, json).apply()
+        if (pushToCloud && BuildConfig.IS_ADMIN_APP) {
+            FirestoreSyncManager.pushProfiles(json)
+        }
     }
 
     fun getActiveProfileId(): String {
@@ -303,6 +381,9 @@ class StudyRepository(context: Context) {
         if (id == MAIN_PROFILE_ID) return
         saveProfiles(getProfiles().filterNot { it.id == id })
         prefs.edit().remove(keyFor(id)).apply()
+        if (BuildConfig.IS_ADMIN_APP) {
+            FirestoreSyncManager.deleteProfileData(id)
+        }
         if (activeProfileId == id) setActiveProfile(MAIN_PROFILE_ID)
     }
 
@@ -329,10 +410,12 @@ class StudyRepository(context: Context) {
             )
         }
 
-    /** "Edit Admin" আইকন: true হলে সব অ্যাডমিন/এডিট বাটন লুকানো থাকে (সব প্রোফাইলের জন্য এক সেটিং) */
-    fun isAdminHidden(): Boolean = prefs.getBoolean(KEY_ADMIN_HIDDEN, false)
+    /** "Edit Admin" আইকন: User App-এ সবসময় true (লুকানো); Admin App-এ টগল করা যায় */
+    fun isAdminHidden(): Boolean =
+        if (!BuildConfig.IS_ADMIN_APP) true else prefs.getBoolean(KEY_ADMIN_HIDDEN, false)
 
     fun setAdminHidden(hidden: Boolean) {
+        if (!BuildConfig.IS_ADMIN_APP) return
         prefs.edit().putBoolean(KEY_ADMIN_HIDDEN, hidden).apply()
     }
 

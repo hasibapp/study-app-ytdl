@@ -10,8 +10,7 @@ permissions:
   contents: write
 
 env:
-  APP_VERSION: "2.6.0"
-  PREV_TAG: "v2.5.0"
+  APP_VERSION: "2.7.0"
   EXPECTED_SHA1: "3f166f5c8b8ab49b7118156ee694c1df7a7a5ce1"
 
 jobs:
@@ -47,89 +46,60 @@ jobs:
         with:
           gradle-version: 9.3.1
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon --stacktrace
+      - name: Build User and Admin APKs
+        run: gradle assembleUserDebug assembleAdminDebug --no-daemon --stacktrace
 
-      - name: Verify APK signature and compare with previous release
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify APK signatures and prepare release assets
         run: |
           set -euo pipefail
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -n 1)"
           echo "Using apksigner: $APKSIGNER"
 
-          APK="app/build/outputs/apk/debug/app-debug.apk"
-          echo "=== New APK cert ==="
-          "$APKSIGNER" verify --print-certs "$APK" | tee new-apksigner.txt
-          NEW_SHA1=$(grep -oiP 'SHA-1 digest: \K[0-9A-F:]+' new-apksigner.txt | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
-          echo "NEW_SHA1=$NEW_SHA1"
-          echo "EXPECTED_SHA1=$EXPECTED_SHA1"
+          USER_APK="app/build/outputs/apk/user/debug/app-user-debug.apk"
+          ADMIN_APK="app/build/outputs/apk/admin/debug/app-admin-debug.apk"
           EXPECTED_NORM=$(echo "$EXPECTED_SHA1" | tr -d ":" | tr "A-F" "a-f")
-          if [ "$NEW_SHA1" != "$EXPECTED_NORM" ]; then
-            echo "ERROR: New APK SHA-1 does not match expected keystore SHA-1"
-            exit 1
-          fi
 
-          echo "=== Download previous release APK (${PREV_TAG}) for SHA-1 comparison ==="
-          PREV_ASSET_URL=$(gh api repos/${GITHUB_REPOSITORY}/releases/tags/${PREV_TAG} --jq '.assets[] | select(.name | endswith(".apk")) | .url' 2>/dev/null | head -n1 || true)
-          if [ -z "$PREV_ASSET_URL" ]; then
-            echo "ERROR: previous release APK (${PREV_TAG}) not found; cannot verify signing SHA-1"
-            exit 1
-          fi
-          curl -sL -H "Authorization: token $GH_TOKEN" -H "Accept: application/octet-stream" -o /tmp/prev.apk "$PREV_ASSET_URL"
-          echo "=== Previous APK cert ==="
-          "$APKSIGNER" verify --print-certs /tmp/prev.apk | tee prev-apksigner.txt
-          PREV_SHA1=$(grep -oiP 'SHA-1 digest: \K[0-9A-F:]+' prev-apksigner.txt | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
-          echo "PREV_SHA1=$PREV_SHA1"
-          if [ "$NEW_SHA1" != "$PREV_SHA1" ]; then
-            echo "ERROR: New APK SHA-1 ($NEW_SHA1) does not match previous release APK SHA-1 ($PREV_SHA1)"
-            exit 1
-          fi
-          echo "SHA-1 MATCH CONFIRMED: $NEW_SHA1"
+          for APK in "$USER_APK" "$ADMIN_APK"; do
+            echo "=== Cert for $APK ==="
+            "$APKSIGNER" verify --print-certs "$APK" | tee /tmp/apk-cert.txt
+            NEW_SHA1=$(grep -oiP 'SHA-1 digest: \K[0-9A-F:]+' /tmp/apk-cert.txt | head -n1 | tr -d ':' | tr 'A-F' 'a-f')
+            if [ "$NEW_SHA1" != "$EXPECTED_NORM" ]; then
+              echo "ERROR: $APK SHA-1 ($NEW_SHA1) does not match expected ($EXPECTED_NORM)"
+              exit 1
+            fi
+          done
+          echo "SHA-1 MATCH CONFIRMED FOR BOTH APKs: $EXPECTED_NORM"
 
           mkdir -p release-assets
-          cp "$APK" "release-assets/Study_App_YTDL_v${APP_VERSION}.apk"
-          zip -q -r "release-assets/Study_App_YTDL_v${APP_VERSION}-source.zip" . \
-            -x './.git/*' './.gradle/*' './.kotlin/*' './build/*' './app/build/*' './release-assets/*' './.idea/*'
+          cp "$USER_APK" "release-assets/Study_App_YTDL_User_v${APP_VERSION}.apk"
+          cp "$ADMIN_APK" "release-assets/Study_App_YTDL_Admin_v${APP_VERSION}.apk"
           echo "=== Release assets ==="
           ls -lh release-assets/
-          echo "=== APK SHA-256 ==="
-          sha256sum "release-assets/Study_App_YTDL_v${APP_VERSION}.apk"
+          echo "=== SHA-256 ==="
+          sha256sum release-assets/*.apk
 
-      - name: Upload APK artifact
+      - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Study_App_YTDL_v${{ env.APP_VERSION }}
-          path: |
-            release-assets/Study_App_YTDL_v${{ env.APP_VERSION }}.apk
-            release-assets/Study_App_YTDL_v${{ env.APP_VERSION }}-source.zip
+          name: Study_App_YTDL_User_and_Admin_v${{ env.APP_VERSION }}
+          path: release-assets/*.apk
 
       - name: Create GitHub Release (on v* tag)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: "Study App YTDL v${{ env.APP_VERSION }}"
+          name: "Study App YTDL v${{ env.APP_VERSION }} (User + Admin)"
           generate_release_notes: true
           body: |
-            ## Study App YTDL v${{ env.APP_VERSION }}
+            ## Study App YTDL v${{ env.APP_VERSION }} — User + Admin (Firebase Firestore Real-time Sync)
 
-            GitHub Actions দিয়ে স্বয়ংক্রিয়ভাবে বিল্ড ও সিগনেচার-যাচাইকৃত APK (আগের ${{ env.PREV_TAG }}-এর একই keystore দিয়ে signed)।
+            GitHub Actions দিয়ে বিল্ড ও সিগনেচার-যাচাইকৃত **২টি APK** (একই keystore দিয়ে signed):
 
-            ### APK info
-            - APK: `Study_App_YTDL_v${{ env.APP_VERSION }}.apk`
-            - Version: `${{ env.APP_VERSION }}` (versionCode 16)
-            - Package: `com.studytracker.hasib`
-            - Signing SHA-1: `${{ env.EXPECTED_SHA1 }}` (verified against ${{ env.PREV_TAG }} release APK)
-
-            ### What's new in v${{ env.APP_VERSION }}
-            - **AI পেজের কীবোর্ড ফাঁকা অংশ ঠিক:** Gemini AI ব্রাউজারে কীবোর্ড ওঠার সময় নিচে বাড়তি ফাঁকা জায়গা আসার সমস্যা ঠিক করা হয়েছে (`consumeWindowInsets`)।
-            - **PDF পৃষ্ঠা scroll handle:** PDF ভিউয়ারের ডান পাশে সরল রেখা + হ্যান্ডেল — টেনে বা ট্যাপ করে যেকোনো পৃষ্ঠায় সরাসরি যাওয়া যায়।
-            - **PDF আঁকা বর্তমান পৃষ্ঠায়:** আঁকার ডায়ালগ খুললে ভিউয়ারে যে পৃষ্ঠা দেখা যাচ্ছে, সেই পৃষ্ঠা থেকেই শুরু হয়।
-            - **Eraser সাইজ কন্ট্রোল:** ইরেজারে ট্যাপ করলে সাইজ স্লাইডার ও আসল মাপের গোল প্রিভিউ দেখায়; স্ক্রলের সময় মাঝের পৃষ্ঠা রেন্ডার বন্ধ থাকায় দ্রুত স্ক্রল।
-            - আগের v2.5.0-এর Smart Link Mapping T:P, T:P PDF প্যানেল/ফুলস্ক্রিন আইকন, PDF save to File, Class নম্বর শিরোনাম ও bug fixes সব বজায় আছে।
-
-            ### Download
-            নিচের Assets সেকশন থেকে `Study_App_YTDL_v${{ env.APP_VERSION }}.apk` ডাউনলোড করুন।
-          files: |
-            release-assets/Study_App_YTDL_v${{ env.APP_VERSION }}.apk
-            release-assets/Study_App_YTDL_v${{ env.APP_VERSION }}-source.zip
+            - **User App:** `Study_App_YTDL_User_v${{ env.APP_VERSION }}.apk` (`com.studytracker.hasib`)
+              - Admin বাটন ও এডিট অপশন লুকানো।
+              - Firebase Firestore থেকে real-time প্রোফাইল, অধ্যায়, লিঙ্ক ও টাইটেল আপডেট হয়।
+              - ইউজারের নিজস্ব প্রগ্রেস (`completed`, `favorite`, `videoNote`, ডাউনলোড) ফোনে লোকালেই থাকে।
+            - **Admin App:** `Study_App_YTDL_Admin_v${{ env.APP_VERSION }}.apk` (`com.studytracker.hasib.admin`)
+              - সব Admin ফিচার (বাটন সেটিংস, স্মার্ট লিঙ্ক ম্যাপিং, Lecture Sheet, T:P, টাইটেল ম্যাপিং, অধ্যায় যোগ/মুছা)।
+              - যেকোনো পরিবর্তন সাথে সাথে Firebase Firestore-এ সেভ হয়ে real-time User App-এ আপডেট হয়।
+          files: release-assets/*.apk

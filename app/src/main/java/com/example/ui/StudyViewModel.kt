@@ -133,11 +133,32 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         loadData()
+        startFirestoreSync()
         // ব্যাকগ্রাউন্ডে ডাউনলোড শেষ হলে (যেকোনো অধ্যায়/পেজ থেকেই শুরু হোক) সঠিক লেকচারে পাথ সেভ
         com.example.util.DownloadTracker.completionHandler = { item, path -> onVideoDownloaded(item, path) }
     }
 
+    private fun startFirestoreSync() {
+        com.example.data.FirestoreSyncManager.listenProfiles { remoteJson ->
+            val updated = repository.applyRemoteProfiles(remoteJson)
+            if (updated != null) {
+                _profiles.value = updated
+            }
+        }
+        listenSubjectsForActiveProfile(_activeProfileId.value)
+    }
+
+    private fun listenSubjectsForActiveProfile(profileId: String) {
+        com.example.data.FirestoreSyncManager.listenSubjects(profileId) { remoteJson ->
+            val merged = repository.applyRemoteSubjects(profileId, remoteJson)
+            if (merged != null && _activeProfileId.value == profileId) {
+                _subjects.value = merged
+            }
+        }
+    }
+
     override fun onCleared() {
+        com.example.data.FirestoreSyncManager.stopAll()
         com.example.util.DownloadTracker.completionHandler = null
         super.onCleared()
     }
@@ -341,6 +362,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Edit Admin আইকন (পাসওয়ার্ড সঠিক হলে): অ্যাডমিন বাটন hide <-> show */
     fun toggleAdminHidden() {
+        if (!com.example.BuildConfig.IS_ADMIN_APP) return
         val newValue = !_isAdminHidden.value
         repository.setAdminHidden(newValue)
         _isAdminHidden.value = newValue
@@ -348,6 +370,10 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun verifyAdminPassword(password: String): Boolean {
+        if (!com.example.BuildConfig.IS_ADMIN_APP) {
+            showToast("এই ফিচারটি শুধু Admin অ্যাপে ব্যবহার করা যাবে")
+            return false
+        }
         return if (password.trim() == "hasib99") {
             _isAdminUnlocked.value = true
             showToast("পাসওয়ার্ড সঠিক! ফিচারটি উন্মুক্ত করা হলো")
@@ -894,6 +920,7 @@ class StudyViewModel(application: Application) : AndroidViewModel(application) {
         _searchQuery.value = ""
         _activeProfileId.value = id
         _subjects.value = repository.loadSubjects()
+        listenSubjectsForActiveProfile(id)
         if (cloned) {
             val name = _profiles.value.firstOrNull { it.id == id }?.name ?: ""
             showToast("$name এর জন্য নতুন কপি তৈরি হয়েছে — এখন লিংক যোগ করুন")

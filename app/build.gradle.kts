@@ -17,14 +17,30 @@ android {
     applicationId = "com.studytracker.hasib"
     minSdk = 24
     targetSdk = 36
-    versionCode = 16
-    versionName = "2.6.0"
+    versionCode = 17
+    versionName = "2.7.0"
 
     // yt-dlp ইঞ্জিনের native ফাইল শুধু arm64 ফোনের জন্য (APK ছোট রাখতে)।
     // ফোন 32-bit হলে এখানে "armeabi-v7a" যোগ করুন (সাইজ দ্বিগুণ হবে)।
     ndk { abiFilters += listOf("arm64-v8a") }
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  flavorDimensions += "role"
+  productFlavors {
+    create("user") {
+      dimension = "role"
+      applicationId = "com.studytracker.hasib"
+      resValue("string", "app_name", "স্টাডি ট্র্যাকার")
+      buildConfigField("Boolean", "IS_ADMIN_APP", "false")
+    }
+    create("admin") {
+      dimension = "role"
+      applicationId = "com.studytracker.hasib.admin"
+      resValue("string", "app_name", "স্টাডি ট্র্যাকার Admin")
+      buildConfigField("Boolean", "IS_ADMIN_APP", "true")
+    }
   }
 
   signingConfigs {
@@ -115,8 +131,8 @@ dependencies {
   // yt-dlp ভিত্তিক ভিডিও ডাউনলোড ইঞ্জিন (YTDownloader থেকে)
   implementation(libs.youtubedl.android.library)
   implementation(libs.youtubedl.android.ffmpeg)
-  // Uncomment to use Firestore:
-  // implementation(libs.firebase.firestore)
+  implementation(libs.firebase.firestore)
+  implementation(libs.firebase.auth)
 
   // Uncomment ALL FOUR of the following dependencies together to use Firebase Auth and Google
   // Sign-In via Credential Manager:

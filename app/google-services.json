@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "8662400778",
+    "project_id": "study-trackee",
+    "storage_bucket": "study-trackee.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:8662400778:android:9ff53efe65b3f71c7a04f3",
+        "android_client_info": {
+          "package_name": "com.studytracker.hasib"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCxygJlD7YT18J7Ycut6G0OG7TkGnzHRCo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:8662400778:android:dd4e301a20b2164f7a04f3",
+        "android_client_info": {
+          "package_name": "com.studytracker.hasib.admin"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCxygJlD7YT18J7Ycut6G0OG7TkGnzHRCo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
